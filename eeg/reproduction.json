@@ -1,0 +1,32 @@
+{
+  "comparison_date": "2026-11-25",
+  "source_frozen_EEG_sha256": "ee3077b3226065a7142aeb90e79acadaf2da86c4e3db4d9b237054c2f8db1406",
+  "input_alignment_sha256": "8f3c01ab200ddb7e3559cacbb4f0c4244bbb826aff70a6dd6a49d2e8b2b0b98d",
+  "runs": 112,
+  "channel_run_checks": 14336,
+  "sample_frames_checked_in_each_reference_mask": 17849795,
+  "all_sample_masks_and_bad_bin_starts_exact": true,
+  "candidate_IDs_bounds_native_QC_flags_and_reasons_exact": 62830,
+  "upper_scalp_QC_flags_and_reasons_exact": 27946,
+  "final_IDs_exact": 27239,
+  "final_participants": 16,
+  "sorted_observation_ids_sha256": "29ea5e6da936510b6e20ff900161abf9e50ab6dfb1e8a6aca6cfe5c03d7a8f53",
+  "absolute_tolerance_uV": 1e-07,
+  "relative_tolerance": 0,
+  "maximum_absolute_difference_uV": {
+    "native_uv_all_first_saved": 0.0,
+    "native_epoch_ptp_uv": 0.0,
+    "upper_scalp_epoch_ptp_uv": 0.0,
+    "upper_scalp_uv_all_native_complete": 0.0,
+    "frozen_primary_uv": 0.0
+  },
+  "all_candidate_language_complete_in_archived_dataset": true,
+  "all_retained_windows_samples_per_channel": 100,
+  "exact_replay_sha256": {
+    "cohort_ids": "29ea5e6da936510b6e20ff900161abf9e50ab6dfb1e8a6aca6cfe5c03d7a8f53",
+    "primary_amplitudes_float64_le": "282f3fcb05f837165737be26e3edd0778314449da2265869783124aaf347a29c",
+    "channel_flags": "896ecae6d5ed05f9e2ec8d13501f469a4f58856cb90c65f773415a65184322f6",
+    "window_indices_and_QC_decisions": "3d6a8e899c0f65a5e17341b7df0716f5e02aafba7e47a473c6e6ac1d958b0b2f",
+    "continuous_masks_and_bad_bins": "4562935ffd826d8fc44a24eede497006355ccb35b15fbd5e8c93b8b4804b431b"
+  }
+}

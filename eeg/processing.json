@@ -1,0 +1,37 @@
+{
+  "condition": "NR",
+  "reference": "upper-scalp90_z20mm_v1, exact90 electrodes in prior channel_membership.csv; technical bad excluded, no all128 mean or virtualCz",
+  "ROI": [
+    "E31",
+    "E54",
+    "E55",
+    "E61",
+    "E62",
+    "E78",
+    "E79",
+    "E80"
+  ],
+  "fs_hz": 500,
+  "digital_scale": "BrainVision float32 x0.1 microvolt; previous numeric calibration retained",
+  "filter_order": [
+    "continuous channel median removal",
+    "notch50HzQ30",
+    "Butterworth highpass order2 0.1Hz",
+    "Butterworth lowpass order4 30Hz"
+  ],
+  "filter_application": "stacked SOS, forward-backward zero phase; gain=|H|^2; same cached implementation for all alternatives",
+  "baseline": "none per epoch; no automatic -100..0 subtraction because preceding saccade contamination",
+  "ocular": "no ICA applied globally; retain blink exclusion -0.3..+0.7s plus interval/epochQC; residual ocular contamination remains",
+  "technical_bad_channel": "nonfinite or exact plateau>=5s or any5s ptp<0.5microvolt; variance flags reviewed diagnostically, not automatically repaired",
+  "bad_intervals": "ROI1s bin ptp>200microvolt or 2ms step>50microvolt; guard20s both sides and run edges20s; no timeline compression",
+  "cohort_selection": "existing completecase27946 intersect prior upper-scalp90 mainHP0.1 mask and epoch maxptp<=150microvolt; all8ROI preserved; no LF-screen or duration450 restriction",
+  "epoch_QC": [
+    -0.1,
+    0.5
+  ],
+  "window": [
+    0.25,
+    0.45
+  ],
+  "window_convention": "actual500Hz sample timestamps, half-open100samples per channel, equal8ROI average, same presentation bounds"
+}

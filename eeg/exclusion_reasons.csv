@@ -1,0 +1,9 @@
+stage,reason,observations,denominator,counting
+alignment,INVALID,10157,106673,exclusive
+alignment,AMBIGUOUS,728,106673,exclusive
+alignment,UNMATCHED,395,106673,exclusive
+native_QC,masked_interval_or_edge,22367,57397,overlapping
+native_QC,epoch_ROI_ptp_over150_or_unavailable,1721,57397,overlapping
+native_QC,blink_guard_overlap,13565,57397,overlapping
+upper_scalp_QC,new_reference_mask_or_edge,702,27946,exclusive; mask reason first
+upper_scalp_QC,new_reference_epoch_ptp_gt150,5,27946,exclusive; mask reason first

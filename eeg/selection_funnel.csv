@@ -1,0 +1,10 @@
+stage,observations,removed_from_previous,participants
+MATLAB_source_NR_fixation_slots,106673,,16
+confirmed_word_fixation_matches_NR,95393,11280,16
+first_saved_NR,62830,32563,16
+complete_EEG_chain,59898,2932,16
+complete_primary_window,57397,2501,16
+complete_physical_oculomotor_covariates,57397,0,16
+complete_language_covariates,57397,0,16
+EEG_QC_pass_diagnostic_cohort,27946,29451,16
+fixed_scap90_QC_preliminary_total,27239,707,16
