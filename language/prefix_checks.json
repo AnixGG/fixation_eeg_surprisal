@@ -1,0 +1,50 @@
+[
+  {
+    "language_key": "5430670df63989ad8291467c283fd74b80c91301c457cb12318371eacccc297d",
+    "sentence_id": 1,
+    "text": "Henry Ford, with his son Edsel, founded the Ford Foundation in 1936 as a local philanthropic organization with a broad charter to promote human welfare.",
+    "prefix_tokens_checked": 15,
+    "max_prefix_surprisal_error_bits": 0.0,
+    "token_sum_equals_word_sum": true
+  },
+  {
+    "language_key": "d7aa57b779d66da00b3b53a8d6d8c896acd271798480f79cbdf28520ae137654",
+    "sentence_id": 2,
+    "text": "After this initial success, Ford left Edison Illuminating and, with other investors, formed the Detroit Automobile Company.",
+    "prefix_tokens_checked": 11,
+    "max_prefix_surprisal_error_bits": 3.4332275390625e-05,
+    "token_sum_equals_word_sum": true
+  },
+  {
+    "language_key": "2e3ba45ef17e1a1b44badc31811ad64d0e8257cab8f5a82e79a1f8e86e2eacec",
+    "sentence_id": 3,
+    "text": "With his interest in race cars, he formed a second company, the Henry Ford Company.",
+    "prefix_tokens_checked": 9,
+    "max_prefix_surprisal_error_bits": 1.71661376953125e-05,
+    "token_sum_equals_word_sum": true
+  },
+  {
+    "language_key": "c1878deca5404f08762ba7ddcebed74f13180b4fbfa7aa523fb7249aed82dffd",
+    "sentence_id": 4,
+    "text": "During this period, he personally drove his Quadricycle to victory in a race against Alexander Winton, a well-known driver and the heavy favorite on October 10, 1901.",
+    "prefix_tokens_checked": 18,
+    "max_prefix_surprisal_error_bits": 0.0,
+    "token_sum_equals_word_sum": true
+  },
+  {
+    "language_key": "c3af582f8450f0903b3302df903ec4a94c6bf80f19941e5d29b62fd6a3c982da",
+    "sentence_id": 5,
+    "text": "Ford was forced out of the company by the investors, including Henry M. Leland in 1902, and the company was reorganized as Cadillac.",
+    "prefix_tokens_checked": 14,
+    "max_prefix_surprisal_error_bits": 4.100799560546875e-05,
+    "token_sum_equals_word_sum": true
+  },
+  {
+    "language_key": "a5d897bcc3ddebfeec96c0c97bbbbaf1d279d87e8a5e37ccc3f2a9674d073c60",
+    "sentence_id": 6,
+    "text": "In 1891, Ford became an engineer with the Edison Illuminating Company, and after his promotion to Chief Engineer in 1893, he had enough time and money to devote attention to his personal experiments on internal combustion engines.",
+    "prefix_tokens_checked": 21,
+    "max_prefix_surprisal_error_bits": 0.0,
+    "token_sum_equals_word_sum": true
+  }
+]
