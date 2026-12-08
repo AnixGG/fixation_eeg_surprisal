@@ -21,35 +21,40 @@ def longest_same(values):
 
 
 def channel_checks(samples, participant):
-    sd = np.std(np.asarray(samples[::25], float) * 0.1, axis=0)
+    samples_20hz = np.asarray(samples[::25], float) * 0.1
+    sd = np.std(samples_20hz, axis=0)
     log_sd = np.log10(np.maximum(sd, 1e-12))
     median = np.median(log_sd)
     mad = 1.4826 * np.median(abs(log_sd - median))
     rows = []
-    for index in range(128):
-        values = np.asarray(samples[:, index], float) * 0.1
-        length, start = longest_same(values)
-        end = len(values) // 2500 * 2500
-        chunks = values[:end].reshape(-1, 2500)
-        flat = int(np.sum(np.ptp(chunks, axis=1) < 0.5))
+    for channel_idx in range(128):
+        values = np.asarray(samples[:, channel_idx], float) * 0.1
+        plateau_samples, plateau_start = longest_same(values)
+        chunk_end = len(values) // 2500 * 2500
+        chunks = values[:chunk_end].reshape(-1, 2500)
+        ranges_uv = np.ptp(chunks, axis=1)
+        flat = int(np.sum(ranges_uv < 0.5))
         missing = int(np.sum(~np.isfinite(values)))
-        bad = missing > 0 or length / FS >= 5 or flat > 0
+        bad = missing > 0 or plateau_samples / FS >= 5 or flat > 0
+        if bad:
+            action = "excluded, no interpolation"
+        else:
+            action = "retained; variance flags require review"
+
         rows.append(
             {
                 "participant": participant,
-                "channel": f"E{index + 1}",
+                "channel": f"E{channel_idx + 1}",
                 "nonfinite_count": missing,
-                "longest_exact_plateau_s": length / FS,
-                "plateau_start_s": start / FS,
-                "plateau_value_uv": values[start],
+                "longest_exact_plateau_s": plateau_samples / FS,
+                "plateau_start_s": plateau_start / FS,
+                "plateau_value_uv": values[plateau_start],
                 "flat_5s_windows": flat,
-                "sd_20hz_decimated_uv": sd[index],
-                "log_sd_robust_z": (log_sd[index] - median) / mad,
+                "sd_20hz_decimated_uv": sd[channel_idx],
+                "log_sd_robust_z": (log_sd[channel_idx] - median) / mad,
                 "technical_bad": bad,
-                "ROI": index in RI,
-                "action": "excluded, no interpolation"
-                if bad
-                else "retained; variance flags require review",
+                "ROI": channel_idx in RI,
+                "action": action,
             }
         )
     return rows
@@ -87,22 +92,25 @@ def means(values, onsets, win=(0.25, 0.45)):
 
 
 def mask_roi(values, guard=20):
-    good = np.ones(len(values), bool)
+    valid = np.ones(len(values), bool)
     margin = int(guard * FS)
-    good[:margin] = False
-    good[-margin:] = False
-    bad = []
+    valid[:margin] = False
+    valid[-margin:] = False
+    bad_starts_s = []
     for start in range(0, len(values), 500):
         stop = min(start + 500, len(values))
         chunk = values[start:stop]
-        span = np.max(np.ptp(chunk, axis=0))
-        jump = len(chunk) > 1 and np.max(abs(np.diff(chunk, axis=0))) > 50
-        if span > 200 or jump or not np.isfinite(chunk).all():
+        range_uv = np.max(np.ptp(chunk, axis=0))
+        jump = False
+        if len(chunk) > 1:
+            changes = np.diff(chunk, axis=0)
+            jump = np.max(abs(changes)) > 50
+        if range_uv > 200 or jump or not np.isfinite(chunk).all():
             left = max(0, start - margin)
             right = min(len(values), stop + margin)
-            good[left:right] = False
-            bad.append(start / FS)
-    return good, np.asarray(bad)
+            valid[left:right] = False
+            bad_starts_s.append(start / FS)
+    return valid, np.asarray(bad_starts_s)
 
 
 def signal_for_ref(samples, channels):

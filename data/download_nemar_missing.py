@@ -6,107 +6,246 @@ copied to the run's preserved_originals directory before atomic replacement.
 Staging .part downloads resume across curl failures; originals are never used
 as an unverified byte prefix. Previous audits are not modified.
 """
+
 from __future__ import annotations
+
 import argparse
-from collections import Counter
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime
 import fcntl
 import hashlib
 import json
-from pathlib import Path
 import shutil
 import subprocess
 import threading
 import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
+from pathlib import Path
 
-ROOT=Path(__file__).resolve().parent.parent
-BASE='https://data.nemar.org/nm000279/v1.0.0/'
-PRINT=threading.Lock()
+ROOT = Path(__file__).resolve().parent.parent
+BASE = "https://data.nemar.org/nm000279/v1.0.0/"
+PRINT = threading.Lock()
+
+
 def log(x):
- with PRINT:print(datetime.now().astimezone().isoformat(timespec='seconds')+' '+x,flush=True)
-def checksum(path,algorithm):
- h=hashlib.sha256() if algorithm=='sha256' else hashlib.sha1()
- if algorithm=='git':h.update(f'blob {path.stat().st_size}\0'.encode())
- elif algorithm!='sha256':raise ValueError(algorithm)
- with path.open('rb') as f:
-  for b in iter(lambda:f.read(4*1024**2),b''):h.update(b)
- return h.hexdigest()
-def inspect(root,r):
- p=root/r['path']
- if not p.exists():return {'path':r['path'],'status':'missing','expected_size':r['size']}
- size=p.stat().st_size
- if size!=r['size']:return {'path':r['path'],'status':'size_mismatch','actual_size':size,'expected_size':r['size']}
- actual=checksum(p,r['checksum_algorithm'])
- return {'path':r['path'],'status':'verified' if actual==r['checksum'] else 'checksum_mismatch','actual_size':size,
-  'expected_size':r['size'],'actual_checksum':actual,'expected_checksum':r['checksum'],'mtime_ns':p.stat().st_mtime_ns}
-def writej(p,x):
- temp=p.with_suffix(p.suffix+'.writing');temp.write_text(json.dumps(x,ensure_ascii=False,indent=2)+'\n');temp.replace(p)
-def fetch(root,out,r):
- rel=r['path'];target=root/rel;part=out/'staging'/Path(rel+'.part');part.parent.mkdir(parents=True,exist_ok=True)
- url=r.get('bytes_url') or r['url'];assert url.startswith(BASE),url
- for attempt in range(1,9):
-  if part.exists() and part.stat().st_size>r['size']:
-   part.rename(part.with_name(part.name+f'.oversize-{attempt}'))
-  if not part.exists() or part.stat().st_size!=r['size']:
-   cmd=['curl','-L','--fail','--silent','--show-error','--continue-at','-','--connect-timeout','20','--max-time','120',
-     '--speed-limit','8192','--speed-time','45','--output',str(part),url]
-   z=subprocess.run(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
-   if z.returncode:
-    log(f'RETRY {attempt} {rel}: curl{z.returncode} {z.stderr.strip()[:250]}')
-    if z.returncode==33 and part.exists():part.rename(part.with_name(part.name+f'.range-unsupported-{attempt}'))
-    time.sleep(min(2*attempt,10));continue
-  if not part.exists() or part.stat().st_size!=r['size']:
-   log(f'RETRY {attempt} {rel}: unexpected downloaded size');continue
-  actual=checksum(part,r['checksum_algorithm'])
-  if actual!=r['checksum']:
-   part.rename(part.with_name(part.name+f'.checksum-failed-{attempt}'));log(f'RETRY {attempt} {rel}: checksum mismatch');continue
-  # Keep the old target until the new payload is completely verified.
-  backup=None
-  if target.exists():
-   backup=out/'preserved_originals'/rel;backup.parent.mkdir(parents=True,exist_ok=True)
-   if backup.exists():raise FileExistsError(backup)
-   shutil.copy2(target,backup)
-  target.parent.mkdir(parents=True,exist_ok=True);part.replace(target)
-  log('INSTALLED '+rel)
-  return {'path':rel,'status':'installed_verified','size':r['size'],'checksum_algorithm':r['checksum_algorithm'],
-   'checksum':actual,'preserved_original':str(backup) if backup else None}
- raise RuntimeError('Download failed after8 attempts: '+rel)
+    with PRINT:
+        timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
+        print(timestamp, x, flush=True)
+
+
+def checksum(path, algorithm):
+    if algorithm == "sha256":
+        digest = hashlib.sha256()
+    elif algorithm == "git":
+        digest = hashlib.sha1()
+        digest.update(f"blob {path.stat().st_size}\0".encode())
+    else:
+        raise ValueError(algorithm)
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(4 * 1024**2), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def inspect(root, r):
+    path = root / r["path"]
+    if not path.exists():
+        return {"path": r["path"], "status": "missing", "expected_size": r["size"]}
+    size = path.stat().st_size
+    if size != r["size"]:
+        return {
+            "path": r["path"],
+            "status": "size_mismatch",
+            "actual_size": size,
+            "expected_size": r["size"],
+        }
+    actual = checksum(path, r["checksum_algorithm"])
+    return {
+        "path": r["path"],
+        "status": "verified" if actual == r["checksum"] else "checksum_mismatch",
+        "actual_size": size,
+        "expected_size": r["size"],
+        "actual_checksum": actual,
+        "expected_checksum": r["checksum"],
+        "mtime_ns": path.stat().st_mtime_ns,
+    }
+
+
+def writej(p, x):
+    temp = p.with_suffix(p.suffix + ".writing")
+    temp.write_text(json.dumps(x, ensure_ascii=False, indent=2) + "\n")
+    temp.replace(p)
+
+
+def install_file(part, target, out, rel):
+    backup = None
+    if target.exists():
+        backup = out / "preserved_originals" / rel
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        if backup.exists():
+            raise FileExistsError(backup)
+        shutil.copy2(target, backup)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    part.replace(target)
+    return backup
+
+
+def download_part(url, part):
+    cmd = [
+        "curl",
+        "-L",
+        "--fail",
+        "--silent",
+        "--show-error",
+        "--continue-at",
+        "-",
+        "--connect-timeout",
+        "20",
+        "--max-time",
+        "120",
+        "--speed-limit",
+        "8192",
+        "--speed-time",
+        "45",
+        "--output",
+        str(part),
+        url,
+    ]
+    result = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    return result
+
+
+def fetch(root, out, r):
+    relative_path = r["path"]
+    target = root / relative_path
+    part = out / "staging" / Path(relative_path + ".part")
+    part.parent.mkdir(parents=True, exist_ok=True)
+    url = r.get("bytes_url") or r["url"]
+    assert url.startswith(BASE), url
+    for attempt in range(1, 9):
+        if part.exists() and part.stat().st_size > r["size"]:
+            part.rename(part.with_name(part.name + f".oversize-{attempt}"))
+        if not part.exists() or part.stat().st_size != r["size"]:
+            result = download_part(url, part)
+            if result.returncode:
+                log(
+                    f"RETRY {attempt} {relative_path}: curl{result.returncode} {result.stderr.strip()[:250]}"
+                )
+                if result.returncode == 33 and part.exists():
+                    part.rename(part.with_name(part.name + f".range-unsupported-{attempt}"))
+                time.sleep(min(2 * attempt, 10))
+                continue
+        if not part.exists() or part.stat().st_size != r["size"]:
+            log(f"RETRY {attempt} {relative_path}: unexpected downloaded size")
+            continue
+        digest = checksum(part, r["checksum_algorithm"])
+        if digest != r["checksum"]:
+            part.rename(part.with_name(part.name + f".checksum-failed-{attempt}"))
+            log(f"RETRY {attempt} {relative_path}: checksum mismatch")
+            continue
+        backup = install_file(part, target, out, relative_path)
+        log("INSTALLED " + relative_path)
+        return {
+            "path": relative_path,
+            "status": "installed_verified",
+            "size": r["size"],
+            "checksum_algorithm": r["checksum_algorithm"],
+            "checksum": digest,
+            "preserved_original": str(backup) if backup else None,
+        }
+    raise RuntimeError("Download failed after 8 attempts: " + relative_path)
+
+
+def download_files(root, out, todo, jobs):
+    installed = []
+    errors = []
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures = {pool.submit(fetch, root, out, entry): entry for entry in todo}
+        for future in as_completed(futures):
+            try:
+                installed.append(future.result())
+            except Exception as err:
+                errors.append({"path": futures[future]["path"], "error": str(err)})
+                log("ERROR " + str(err))
+            writej(
+                out / "download_progress.json",
+                {"installed": installed, "errors": errors, "requested": len(todo)},
+            )
+    return installed, errors
+
+
 def main():
- ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--manifest',type=Path,default=Path(__file__).with_name('nemar_manifest.json'))
- ap.add_argument('--destination',type=Path,default=ROOT/'data/local/data.nemar.org/nm000279/v1.0.0')
- ap.add_argument('--out',type=Path,default=ROOT/'data/download_state');ap.add_argument('--jobs',type=int,default=4,choices=range(1,9));a=ap.parse_args()
- out=a.out.resolve();out.mkdir(parents=True,exist_ok=True);root=a.destination.resolve();root.mkdir(parents=True,exist_ok=True);rows=json.loads(a.manifest.read_text())
- assert isinstance(rows,list) and len({r['path'] for r in rows})==len(rows)
- for r in rows:
-  assert not Path(r['path']).is_absolute() and '..' not in Path(r['path']).parts
-  assert r['checksum_algorithm'] in ['git','sha256']
- lock=(out/'download.lock').open('a+')
- fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
- if (out/'completion.json').exists():raise FileExistsError('Completed run exists; use a new --out')
- shutil.copyfile(a.manifest,out/'manifest.json')
- log('VERIFYING all existing manifest files')
- before=[inspect(root,r) for r in rows];writej(out/'verification_before.json',before)
- todo=[r for r,b in zip(rows,before) if b['status']!='verified'];need=sum(r['size'] for r in todo)
- log(f'PLAN {dict(Counter(b["status"] for b in before))}; download at most{need/1e9:.3f}GB')
- if shutil.disk_usage(root).free<need+1024**3:raise RuntimeError('Not enough disk space including1GiB reserve')
- installed=[];errors=[];start=time.monotonic()
- with ThreadPoolExecutor(max_workers=a.jobs) as pool:
-  futures={pool.submit(fetch,root,out,r):r for r in todo}
-  for fut in as_completed(futures):
-   try:installed.append(fut.result())
-   except Exception as err:errors.append({'path':futures[fut]['path'],'error':str(err)});log('ERROR '+str(err))
-   writej(out/'download_progress.json',{'installed':installed,'errors':errors,'requested':len(todo)})
- after=[inspect(root,r) for r in rows];writej(out/'verification_after.json',after)
- changed_good=[]
- for b,c in zip(before,after):
-  if b['status']=='verified' and (c['status']!='verified' or b['mtime_ns']!=c.get('mtime_ns')):changed_good.append(b['path'])
- result={'dataset':'nm000279','version':'v1.0.0','manifest_url':BASE+'manifest.json','manifest_sha256':checksum(out/'manifest.json','sha256'),
-  'destination':str(root),'manifest_files':len(rows),'expected_bytes':sum(r['size'] for r in rows),
-  'before_counts':dict(Counter(b['status'] for b in before)),'after_counts':dict(Counter(b['status'] for b in after)),
-  'installed_files':len(installed),'installed_payload_bytes':sum(r['size'] for r in installed),'errors':errors,
-  'previously_good_files_changed':changed_good,'preserved_originals':[r for r in installed if r['preserved_original']],
-  'elapsed_download_and_final_verify_s':time.monotonic()-start,'script_sha256':checksum(Path(__file__),'sha256')}
- writej(out/'completion.json',result);log('FINISH '+json.dumps(result,ensure_ascii=False))
- assert not errors and not changed_good and all(r['status']=='verified' for r in after)
-if __name__=='__main__':main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--manifest", type=Path, default=Path(__file__).with_name("nemar_manifest.json")
+    )
+    parser.add_argument(
+        "--destination", type=Path, default=ROOT / "data/local/data.nemar.org/nm000279/v1.0.0"
+    )
+    parser.add_argument("--out", type=Path, default=ROOT / "data/download_state")
+    parser.add_argument("--jobs", type=int, default=4, choices=range(1, 9))
+    args = parser.parse_args()
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    root = args.destination.resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    rows = json.loads(args.manifest.read_text())
+    assert isinstance(rows, list) and len({entry["path"] for entry in rows}) == len(rows)
+    for entry in rows:
+        assert not Path(entry["path"]).is_absolute() and ".." not in Path(entry["path"]).parts
+        assert entry["checksum_algorithm"] in ["git", "sha256"]
+    lock = (out / "download.lock").open("a+")
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if (out / "completion.json").exists():
+        raise FileExistsError("Completed run exists; use a new --out")
+    shutil.copyfile(args.manifest, out / "manifest.json")
+    log("VERIFYING all existing manifest files")
+    before = [inspect(root, entry) for entry in rows]
+    writej(out / "verification_before.json", before)
+    todo = []
+    for entry, check in zip(rows, before):
+        if check["status"] != "verified":
+            todo.append(entry)
+    required_bytes = sum(entry["size"] for entry in todo)
+    log(
+        f"PLAN {dict(Counter(check['status'] for check in before))}; download at most {required_bytes / 1e9:.3f} GB"
+    )
+    if shutil.disk_usage(root).free < required_bytes + 1024**3:
+        raise RuntimeError("Not enough disk space including 1 GiB reserve")
+    start = time.monotonic()
+    installed, errors = download_files(root, out, todo, args.jobs)
+    after = [inspect(root, entry) for entry in rows]
+    writej(out / "verification_after.json", after)
+    changed_files = []
+    for prev, curr in zip(before, after):
+        if prev["status"] != "verified":
+            continue
+        if curr["status"] != "verified" or prev["mtime_ns"] != curr.get("mtime_ns"):
+            changed_files.append(prev["path"])
+    result = {
+        "dataset": "nm000279",
+        "version": "v1.0.0",
+        "manifest_url": BASE + "manifest.json",
+        "manifest_sha256": checksum(out / "manifest.json", "sha256"),
+        "destination": str(root),
+        "manifest_files": len(rows),
+        "expected_bytes": sum(entry["size"] for entry in rows),
+        "before_counts": dict(Counter(check["status"] for check in before)),
+        "after_counts": dict(Counter(check["status"] for check in after)),
+        "installed_files": len(installed),
+        "installed_payload_bytes": sum(entry["size"] for entry in installed),
+        "errors": errors,
+        "previously_good_files_changed": changed_files,
+        "preserved_originals": [entry for entry in installed if entry["preserved_original"]],
+        "elapsed_download_and_final_verify_s": time.monotonic() - start,
+        "script_sha256": checksum(Path(__file__), "sha256"),
+    }
+    writej(out / "completion.json", result)
+    log("FINISH " + json.dumps(result, ensure_ascii=False))
+    assert (
+        not errors and not changed_files and all(entry["status"] == "verified" for entry in after)
+    )
+
+
+if __name__ == "__main__":
+    main()
