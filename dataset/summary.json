@@ -1,0 +1,11 @@
+{
+  "observations": 27239,
+  "participants": 16,
+  "sentence_ids": 322,
+  "distinct_texts": 317,
+  "previous_word_available": 26413,
+  "first_words": 826,
+  "duration_ge_450_ms": 1169,
+  "sorted_observation_ids_sha256": "29ea5e6da936510b6e20ff900161abf9e50ab6dfb1e8a6aca6cfe5c03d7a8f53",
+  "analysis_dataset_sha256": "c63a4abc88abaa73a590ad1d982f57b2e2c3b6f2c82ce138739ba9e868ff6db0"
+}
