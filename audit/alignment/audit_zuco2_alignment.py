@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import configparser
-import csv
 import hashlib
 import json
 import os
@@ -19,6 +18,7 @@ from pathlib import Path
 
 import h5py
 import numpy as np
+import pandas as pd
 
 PUBLIC = Path(__file__).resolve().parents[2]
 ROOT = Path(os.environ.get("ZUCO2_INPUT_ROOT", PUBLIC / "data/local")).resolve()
@@ -30,13 +30,14 @@ SOURCES = {}
 
 def track(p, hash_file=True):
     key = rel(p)
-    if key not in SOURCES:
-        st = p.stat()
-        SOURCES[key] = {
-            "bytes": st.st_size,
-            "mtime_ns": st.st_mtime_ns,
-            "sha256": hashlib.sha256(p.read_bytes()).hexdigest() if hash_file else None,
-        }
+    if key in SOURCES:
+        return
+    st = p.stat()
+    SOURCES[key] = {
+        "bytes": st.st_size,
+        "mtime_ns": st.st_mtime_ns,
+        "sha256": hashlib.sha256(p.read_bytes()).hexdigest() if hash_file else None,
+    }
 
 
 def empty(o):
@@ -44,13 +45,16 @@ def empty(o):
 
 
 def nums(o):
-    return np.array([]) if empty(o) else np.asarray(o[()]).ravel()
+    if empty(o):
+        return np.array([])
+    return np.asarray(o[()]).ravel()
 
 
 def txt(o):
     if not isinstance(o, h5py.Dataset) or empty(o) or o.attrs.get("MATLAB_class") != b"char":
         return None
-    return np.asarray(o[()], dtype="<u2").tobytes().decode("utf-16le")
+    data = np.asarray(o[()], dtype="<u2")
+    return data.tobytes().decode("utf-16le")
 
 
 def ref(f, g, field, i):
@@ -58,20 +62,31 @@ def ref(f, g, field, i):
 
 
 def scalar(o):
-    a = nums(o)
-    return float(a[0]) if len(a) == 1 and np.isfinite(a[0]) else None
+    values = nums(o)
+    if len(values) != 1 or not np.isfinite(values[0]):
+        return None
+    return float(values[0])
 
 
 def finite(v):
     try:
-        return float(v) if np.isfinite(float(v)) else None
+        value = float(v)
+        return value if np.isfinite(value) else None
     except (ValueError, TypeError):
         return None
 
 
-def table(p):
-    with p.open(encoding="utf-8-sig", newline="") as s:
-        return list(csv.DictReader(s, delimiter="\t"))
+def table(path):
+    return pd.read_csv(path, sep="\t", dtype=str, keep_default_na=False, encoding="utf-8-sig")
+
+
+def read_words(path):
+    words = table(path)
+    keys = ["sentence_id", "word_id"]
+    words[keys] = words[keys].astype(int)
+    words = words.drop_duplicates(keys, keep="last")
+    indexed_words = words.set_index(keys)
+    return indexed_words[["word", "nfixations"]].to_dict("index")
 
 
 def rel(p):
@@ -198,10 +213,8 @@ def mat_sent(f, participant, condition, si):
                 read_raw_et(event, f[refs[fix_idx]], si, word_idx, fix_idx)
             add_fixation_values(event, retained, durations, gaze_x, gaze_y)
             result["events"].append(event)
-    valid = sorted(
-        [event for event in result["events"] if "start_ms" in event],
-        key=lambda event: event["start_ms"],
-    )
+    valid = [event for event in result["events"] if "start_ms" in event]
+    valid.sort(key=lambda event: event["start_ms"])
     for i, event in enumerate(valid):
         event["previous_stored_onset_ms"] = valid[i - 1]["start_ms"] if i else None
         event["next_stored_onset_ms"] = valid[i + 1]["start_ms"] if i + 1 < len(valid) else None
@@ -231,36 +244,48 @@ def trigger_intervals(events):
     return intervals
 
 
+def read_events(path):
+    data = table(path)
+    numbers = data.drop(columns=["trial_type", "value"])
+    for column in numbers:
+        numbers[column] = numbers[column].map(finite)
+    numbers["end"] = numbers["onset"] + numbers["duration"]
+    numbers.insert(0, "type", data["trial_type"])
+    numbers.insert(0, "source", rel(path))
+    numbers.insert(0, "row", data.index + 2)
+    values = numbers.astype(object)
+    events = values.where(numbers.notna(), None)
+    return events.to_dict("records")
+
+
+def link_fixations(events):
+    fixations = [event for event in events if event["type"] == "fixation"]
+    fixations.sort(key=lambda event: event["onset"])
+    saccades = [event for event in events if event["type"] == "saccade"]
+    saccades.sort(key=lambda event: event["end"])
+    saccade_ends = np.array([x["end"] for x in saccades])
+    for i, event in enumerate(fixations):
+        event["fix_index"] = i
+        event["previous"] = fixations[i - 1] if i else None
+        event["next"] = fixations[i + 1] if i + 1 < len(fixations) else None
+        latest_end = event["onset"] + 1e-9
+        saccade_idx = np.searchsorted(saccade_ends, latest_end, side="right") - 1
+        event["incoming"] = None
+        if saccade_idx >= 0:
+            gap = event["onset"] - saccades[saccade_idx]["end"]
+            if 0 <= gap <= 0.00400001:
+                event["incoming"] = saccades[saccade_idx]
+    return fixations
+
+
 def load_run(participant, condition, run):
     path = (
         DATA
         / f"sub-{participant}/eeg/sub-{participant}_task-{condition.lower()}_run-{run}_events.tsv"
     )
     track(path)
-    events = []
-    for i, row in enumerate(table(path)):
-        event = {"row": i + 2, "source": rel(path), "type": row["trial_type"]}
-        for k, v in row.items():
-            if k not in ["trial_type", "value"]:
-                event[k] = finite(v)
-        event["end"] = event["onset"] + event["duration"]
-        events.append(event)
-    fixations = [event for event in events if event["type"] == "fixation"]
-    fixations.sort(key=lambda event: event["onset"])
-    saccades = sorted(
-        [event for event in events if event["type"] == "saccade"], key=lambda event: event["end"]
-    )
-    saccade_ends = np.array([x["end"] for x in saccades])
-    for i, event in enumerate(fixations):
-        event["fix_index"] = i
-        event["previous"] = fixations[i - 1] if i else None
-        event["next"] = fixations[i + 1] if i + 1 < len(fixations) else None
-        saccade_idx = np.searchsorted(saccade_ends, event["onset"] + 1e-9, side="right") - 1
-        event["incoming"] = None
-        if saccade_idx >= 0:
-            gap = event["onset"] - saccades[saccade_idx]["end"]
-            if 0 <= gap <= 0.00400001:
-                event["incoming"] = saccades[saccade_idx]
+    events = read_events(path)
+    fixations = link_fixations(events)
     intervals = trigger_intervals(events)
     features = []
     for event in fixations:
@@ -285,7 +310,9 @@ def feature_candidates(e, run, duration=4.0, gaze=2.0):
     candidates = []
     features = run["features"]
     duration_error = e["duration_ms"] - (features[:, 0] + 2)
-    gaze_error = np.hypot(e["gaze_x"] - features[:, 1], e["gaze_y"] - features[:, 2])
+    dx = e["gaze_x"] - features[:, 1]
+    dy = e["gaze_y"] - features[:, 2]
+    gaze_error = np.hypot(dx, dy)
     duration_ok = np.abs(duration_error) <= duration + 1e-8
     gaze_ok = gaze_error <= gaze + 1e-8
     for j in np.flatnonzero(duration_ok & gaze_ok):
@@ -301,6 +328,20 @@ def feature_candidates(e, run, duration=4.0, gaze=2.0):
     return candidates
 
 
+def unique_pairs(pairs, candidate, tol):
+    near = []
+    for event, match in pairs:
+        if abs(match["offset_ms"] - candidate["offset_ms"]) <= tol:
+            near.append((event, match))
+
+    counts = Counter(event["matlab_fixation_id"] for event, _ in near)
+    unique = []
+    for event, match in near:
+        if counts[event["matlab_fixation_id"]] == 1:
+            unique.append((event, match))
+    return unique
+
+
 def offset_clusters(sentence, runs, tol=4.0):
     groups = []
     seen = set()
@@ -311,16 +352,7 @@ def offset_clusters(sentence, runs, tol=4.0):
                 pairs.append((event, candidate))
 
         for _, candidate in pairs:
-            near = []
-            for event, match in pairs:
-                if abs(match["offset_ms"] - candidate["offset_ms"]) <= tol:
-                    near.append((event, match))
-
-            counts = Counter(event["matlab_fixation_id"] for event, _ in near)
-            unique = []
-            for event, match in near:
-                if counts[event["matlab_fixation_id"]] == 1:
-                    unique.append((event, match))
+            unique = unique_pairs(pairs, candidate, tol)
             if not unique:
                 continue
             unique.sort(key=lambda pair: pair[0]["start_ms"])
@@ -450,17 +482,19 @@ def calibrate(sentences, runs, target_run):
             anchors.extend(best["pairs"])
     offsets = [check["best"]["offset_ms"] for check in diagnostics if check["accepted"]]
     offset = float(np.median(offsets)) if offsets else None
-    residuals = (
-        [candidate["offset_ms"] - offset for event, candidate in anchors]
-        if offset is not None
-        else []
-    )
-    span = float(np.ptp([event["start_ms"] for event, candidate in anchors])) if anchors else 0
+    residuals = []
+    if offset is not None:
+        for _, candidate in anchors:
+            residuals.append(candidate["offset_ms"] - offset)
+
+    starts = [event["start_ms"] for event, _ in anchors]
+    span = float(np.ptp(starts)) if starts else 0
+    max_error = max((abs(error) for error in residuals), default=np.inf)
     accepted = (
         len(offsets) == len(sentences)
         and len(offsets) >= 3
         and span >= 60000
-        and max([abs(x) for x in residuals], default=np.inf) <= TOL["time_ms"]
+        and max_error <= TOL["time_ms"]
     )
     return {
         "accepted": accepted,
@@ -473,6 +507,61 @@ def calibrate(sentences, runs, target_run):
         "calibration_sentences": diagnostics,
         "drift": "No drift correction fitted; constant clock accepted only within fixed 4 ms residual bound.",
     }
+
+
+def read_stimuli(path, hz):
+    markers = []
+    if not path.exists():
+        return markers
+
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        if not line.startswith("Mk") or "=" not in line:
+            continue
+        values = line.split("=", 1)[1]
+        row = values.split(",")
+        if row[0] != "Stimulus":
+            continue
+        code = row[1].removeprefix("S").strip()
+        sample = int(row[2]) - 1
+        markers.append(("S " + code, sample / hz))
+    return markers
+
+
+def check_trigger_clock(run, vmrk_path, hz, info):
+    markers = read_stimuli(vmrk_path, hz)
+    triggers = []
+    for event in run["events"]:
+        if event["type"].startswith("trigger_"):
+            triggers.append((event["type"], event["onset"]))
+
+    info["marker_trigger_count"] = len(markers)
+    info["events_trigger_count"] = len(triggers)
+    pairs = Counter()
+    errors_ms = []
+    for marker, trigger in zip(markers, triggers):
+        marker_code, marker_time = marker
+        trigger_code, trigger_time = trigger
+        pairs[marker_code, trigger_code] += 1
+        errors_ms.append(abs(marker_time - trigger_time) * 1000)
+
+    forward = defaultdict(set)
+    reverse = defaultdict(set)
+    for marker, trigger in pairs:
+        forward[marker].add(trigger)
+        reverse[trigger].add(marker)
+    mapping = []
+    for (marker, trigger), count in pairs.items():
+        mapping.append({"brainvision": marker, "events": trigger, "count": count})
+
+    same_count = len(markers) == len(triggers)
+    unique_triggers = all(len(codes) == 1 for codes in forward.values())
+    unique_markers = all(len(codes) == 1 for codes in reverse.values())
+    bijective = same_count and unique_triggers and unique_markers
+    max_error = max(errors_ms, default=None)
+    info["marker_code_mapping_by_time_order"] = mapping
+    info["marker_codes_bijective"] = bijective
+    info["marker_max_time_error_ms"] = max_error
+    info["EEG_clock_verified"] = bijective and max_error is not None and max_error < 1e-6
 
 
 def header_info(run, manifest):
@@ -491,13 +580,23 @@ def header_info(run, manifest):
     bin_path = header_path.parent / common["DataFile"]
     vmrk_path = header_path.parent / common["MarkerFile"]
     files = [header_path, bin_path, vmrk_path]
-    complete = all(
-        x.exists() and x.stat().st_size == manifest.get(str(x.relative_to(DATA)), -1) for x in files
-    )
-    for x in files:
-        if x.exists():
-            track(x, x.suffix != ".eeg")
-    frames = bin_path.stat().st_size // (channel_count * 4) if bin_path.exists() else 0
+    complete = True
+    for path in files:
+        if not path.exists():
+            complete = False
+            continue
+        name = str(path.relative_to(DATA))
+        if path.stat().st_size != manifest.get(name, -1):
+            complete = False
+        track(path, path.suffix != ".eeg")
+
+    frame_bytes = channel_count * 4
+    frames = 0
+    whole_frames = False
+    if bin_path.exists():
+        size = bin_path.stat().st_size
+        frames = size // frame_bytes
+        whole_frames = size % frame_bytes == 0
     info = {
         "complete": complete,
         "header": rel(header_path),
@@ -508,51 +607,16 @@ def header_info(run, manifest):
         "orientation": common["DataOrientation"],
         "format": parser["Binary Infos"]["BinaryFormat"],
         "sample_frames": frames,
-        "frame_bytes": channel_count * 4,
+        "frame_bytes": frame_bytes,
         "last_sample_s": (frames - 1) / hz,
-        "size_multiple_of_frame": bin_path.exists()
-        and bin_path.stat().st_size % (channel_count * 4) == 0,
+        "size_multiple_of_frame": whole_frames,
     }
     info["complete"] &= (
         info["size_multiple_of_frame"]
         and info["orientation"] == "MULTIPLEXED"
         and info["format"] == "IEEE_FLOAT_32"
     )
-    markers = []
-    if vmrk_path.exists():
-        for line in vmrk_path.read_text(encoding="utf-8-sig").splitlines():
-            if line.startswith("Mk") and "=" in line:
-                row = line.split("=", 1)[1].split(",")
-                if row[0] == "Stimulus":
-                    code = row[1].removeprefix("S").strip()
-                    markers.append(("S " + code, (int(row[2]) - 1) / hz))
-    triggers = [(e["type"], e["onset"]) for e in run["events"] if e["type"].startswith("trigger_")]
-    info["marker_trigger_count"] = len(markers)
-    info["events_trigger_count"] = len(triggers)
-    pairs = Counter((marker[0], trigger[0]) for marker, trigger in zip(markers, triggers))
-    forward = defaultdict(set)
-    reverse = defaultdict(set)
-    for marker, trigger in pairs:
-        forward[marker].add(trigger)
-        reverse[trigger].add(marker)
-    info["marker_code_mapping_by_time_order"] = [
-        {"brainvision": marker, "events": trigger, "count": n}
-        for (marker, trigger), n in pairs.items()
-    ]
-    info["marker_codes_bijective"] = (
-        len(markers) == len(triggers)
-        and all(len(v) == 1 for v in forward.values())
-        and all(len(v) == 1 for v in reverse.values())
-    )
-    info["marker_max_time_error_ms"] = max(
-        [abs(marker[1] - trigger[1]) * 1000 for marker, trigger in zip(markers, triggers)],
-        default=None,
-    )
-    info["EEG_clock_verified"] = (
-        info["marker_codes_bijective"]
-        and info["marker_max_time_error_ms"] is not None
-        and info["marker_max_time_error_ms"] < 1e-6
-    )
+    check_trigger_clock(run, vmrk_path, hz, info)
     return info
 
 
@@ -601,9 +665,12 @@ def add_match(event, candidate, clock, word_lookup, interval, require_chain):
 def check_sequence(output):
     proposed = [event for event in output if event["status"] == "MATCHED"]
     rows = Counter(event["nemar"]["row"] for event in proposed)
-    conflicts = {
-        event["matlab_fixation_id"] for event in proposed if rows[event["nemar"]["row"]] > 1
-    }
+    conflicts = set()
+    for event in proposed:
+        row = event["nemar"]["row"]
+        if rows[row] > 1:
+            conflicts.add(event["matlab_fixation_id"])
+
     proposed.sort(key=lambda event: event["start_ms"])
     for prev, curr in zip(proposed, proposed[1:]):
         if curr["nemar"]["onset"] <= prev["nemar"]["onset"]:
@@ -642,13 +709,14 @@ def align(sentence, run, clock, tol=TOL, word_lookup=None, interval=None, requir
             )
             output.append(event)
             continue
+        offset = clock["constant_offset_ms"]
         candidates = feature_candidates(event, run, tol["duration_ms"], tol["gaze_px"])
         matches = []
         for candidate in candidates:
-            time_error = candidate["offset_ms"] - clock["constant_offset_ms"]
+            time_error = candidate["offset_ms"] - offset
             if abs(time_error) <= tol["time_ms"] + 1e-8:
                 matches.append(candidate)
-                event["candidates"].append(candidate_record(candidate, clock["constant_offset_ms"]))
+                event["candidates"].append(candidate_record(candidate, offset))
         if not matches:
             event.update(
                 status="UNMATCHED", reason="no_candidate_within_fixed_clock_duration_gaze_bounds"
@@ -699,22 +767,26 @@ def confirmed_csv(e, block):
     next_fix = e["nemar_next"]
     saccade = e["nemar_incoming"]
     eeg = block["eeg"]
-    sample = int(np.floor(fixation["onset"] * eeg["sampling_rate_hz"] + 0.5))
+    frequency = eeg["sampling_rate_hz"]
+    fractional_sample = fixation["onset"] * frequency
+    sample = int(np.floor(fractional_sample + 0.5))
+    sample_error_ms = (sample / frequency - fixation["onset"]) * 1000
+
+    fields = [
+        "participant_id",
+        "condition",
+        "run_id",
+        "sentence_id",
+        "word_id",
+        "word",
+        "word_length",
+        "matlab_fixation_id",
+    ]
+    identifiers = {field: e.get(field) for field in fields}
+    run = f"{e['participant_id']}/{e['condition']}/run{e['run_id']}"
     return {
-        **{
-            k: e.get(k)
-            for k in [
-                "participant_id",
-                "condition",
-                "run_id",
-                "sentence_id",
-                "word_id",
-                "word",
-                "word_length",
-                "matlab_fixation_id",
-            ]
-        },
-        "nemar_fixation_id": f"{e['participant_id']}/{e['condition']}/run{e['run_id']}/events_row{fixation['row']}",
+        **identifiers,
+        "nemar_fixation_id": f"{run}/events_row{fixation['row']}",
         "fixation_onset": fixation["onset"],
         "fixation_duration": fixation["duration"],
         "previous_fixation_duration": prev_fix["duration"] if prev_fix else None,
@@ -749,27 +821,32 @@ def confirmed_csv(e, block):
         "source_eeg_binary": eeg["binary"],
         "eeg_frequency_hz": eeg["sampling_rate_hz"],
         "eeg_sample_nearest_0based": sample,
-        "eeg_onset_fractional_sample_0based": fixation["onset"] * eeg["sampling_rate_hz"],
-        "eeg_nearest_sample_error_ms": (sample / eeg["sampling_rate_hz"] - fixation["onset"])
-        * 1000,
+        "eeg_onset_fractional_sample_0based": fractional_sample,
+        "eeg_nearest_sample_error_ms": sample_error_ms,
         "eeg_frame_byte_offset": sample * eeg["frame_bytes"],
         "clock_offset_ms": block["clock"]["constant_offset_ms"],
     }
 
 
-def write_csv(path, rows, fields=None):
-    if fields is None:
-        fields = list(dict.fromkeys(k for row in rows for k in row))
-    with path.open("x", encoding="utf-8", newline="") as stream:
-        w = csv.DictWriter(stream, fieldnames=fields)
-        w.writeheader()
-        for row in rows:
-            values = {}
-            for key, value in row.items():
-                if isinstance(value, (list, dict)):
-                    value = json.dumps(value, ensure_ascii=False, allow_nan=False)
-                values[key] = value
-            w.writerow(values)
+def json_cell(value):
+    if isinstance(value, (list, dict)):
+        return json.dumps(value, ensure_ascii=False, allow_nan=False)
+    return value
+
+
+def write_csv(path, rows, fields=None, mode="x"):
+    data = pd.DataFrame(rows, columns=fields, dtype=object)
+    if not len(data.columns):
+        raise ValueError(f"No columns for {path}")
+    nested = [
+        "candidates",
+        "rawET_shape",
+        "matlab_incoming_amplitudes",
+        "missing_checked_word_fields",
+    ]
+    for column in data.columns.intersection(nested):
+        data[column] = data[column].map(json_cell)
+    data.to_csv(path, index=False, mode=mode, lineterminator="\r\n")
 
 
 def rect_flags(e):
@@ -781,11 +858,9 @@ def rect_flags(e):
         return bounds[0] <= x <= bounds[2] and bounds[1] <= y <= bounds[3]
 
     raw = inside(e["gaze_x"], e["gaze_y"])
-    corrected = (
-        inside(e["corrected_gaze_x"], e["corrected_gaze_y"])
-        if e.get("allFixations_duration_agrees") and e.get("corrected_gaze_x") is not None
-        else None
-    )
+    corrected = None
+    if e.get("allFixations_duration_agrees") and e.get("corrected_gaze_x") is not None:
+        corrected = inside(e["corrected_gaze_x"], e["corrected_gaze_y"])
     return raw, corrected
 
 
@@ -829,7 +904,7 @@ def read_block(participant, condition, run_id, runs, manifest, explored_yag_nr):
         / f"derivatives/reading_measures/sub-{participant}/sub-{participant}_task-{condition.lower()}_desc-wordmeasures_beh.tsv"
     )
     track(word_path)
-    words = {(int(x["sentence_id"]), int(x["word_id"])): x for x in table(word_path)}
+    words = read_words(word_path)
     selected_ids = sorted(set(calibration_ids + holdout_ids + final_ids + pilot_ids))
     with h5py.File(mat_path, "r") as f:
         sentences = [mat_sent(f, participant, condition, i) for i in selected_ids]
@@ -842,9 +917,8 @@ def read_block(participant, condition, run_id, runs, manifest, explored_yag_nr):
             sentence["split"] = "final_holdout"
         else:
             sentence["split"] = "holdout"
-    clock = calibrate(
-        [sentence for sentence in sentences if sentence["split"] == "calibration"], runs, run_id
-    )
+    calibration = [s for s in sentences if s["split"] == "calibration"]
+    clock = calibrate(calibration, runs, run_id)
     eeg = header_info(run, manifest)
     block = {
         "participant": participant,
@@ -1007,6 +1081,11 @@ def check_matches(matches, blocks):
     return blookup, match_table
 
 
+def describe_array(obj):
+    values = nums(obj)
+    return {"shape": list(obj.shape), "first_values": values[:8].tolist()}
+
+
 def inspect_example(all_rows, selected_sentences, get_runs, blookup, matches):
     henry = next(
         event
@@ -1031,35 +1110,27 @@ def inspect_example(all_rows, selected_sentences, get_runs, blookup, matches):
     for run in get_runs("YAG", "NR"):
         for candidate in feature_candidates(henry, run):
             same_features.append({"run": run["run"], **candidate_record(candidate, offset_ms)})
-    neighbor_rows = sorted(
-        [
-            event
-            for event in matches
-            if (event["participant_id"], event["condition"], event["sentence_id"])
-            == ("YAG", "NR", 1)
-        ],
-        key=lambda event: event["start_ms"],
-    )
+    neighbor_rows = []
+    for event in matches:
+        key = event["participant_id"], event["condition"], event["sentence_id"]
+        if key == ("YAG", "NR", 1):
+            neighbor_rows.append(event)
+    neighbor_rows.sort(key=lambda event: event["start_ms"])
     neighbor_rows = neighbor_rows[:12]
     with h5py.File(ROOT / "data/train/resultsYAG_NR.mat", "r") as f:
         s = f["sentenceData"]
         saccades = ref(f, s, "allSaccades", 0)
         fixations = ref(f, s, "allFixations", 0)
         nested = {}
-        for key in saccades:
-            obj = saccades[key]
-            nested[key] = (
-                {"kind": "group", "fields": list(obj)}
-                if isinstance(obj, h5py.Group)
-                else {"shape": list(obj.shape), "first_values": nums(obj)[:8].tolist()}
-            )
-        fixation_structure = {
-            key: {
-                "shape": list(fixations[key].shape),
-                "first_values": nums(fixations[key])[:8].tolist(),
-            }
-            for key in fixations
-        }
+        for key, obj in saccades.items():
+            if isinstance(obj, h5py.Group):
+                nested[key] = {"kind": "group", "fields": list(obj)}
+            else:
+                nested[key] = describe_array(obj)
+
+        fixation_structure = {}
+        for key, obj in fixations.items():
+            fixation_structure[key] = describe_array(obj)
     fields = [
         "word",
         "word_id",
@@ -1090,12 +1161,13 @@ def check_coverage(blocks, get_runs, selected_sentences, matches):
     for block in blocks:
         participant, condition, run_id = block["participant"], block["condition"], block["run"]
         run = get_runs(participant, condition)[run_id - 1]
-        selected = [
-            sentence
-            for sentence in selected_sentences
-            if (sentence["participant"], sentence["condition"], sentence["run"])
-            == (participant, condition, run_id)
-        ]
+        key = participant, condition, run_id
+        selected = []
+        for sentence in selected_sentences:
+            sentence_key = sentence["participant"], sentence["condition"], sentence["run"]
+            if sentence_key == key:
+                selected.append(sentence)
+
         fixations = []
         for fixation in run["fixes"]:
             for sentence in selected:
@@ -1103,9 +1175,7 @@ def check_coverage(blocks, get_runs, selected_sentences, matches):
                 if interval["start"] <= fixation["onset"] < interval["end"]:
                     fixations.append(fixation)
                     break
-        assigned = {
-            e["nemar"]["row"] for e in matches if block_key(e) == (participant, condition, run_id)
-        }
+        assigned = {event["nemar"]["row"] for event in matches if block_key(event) == key}
         unassigned = [fixation for fixation in fixations if fixation["row"] not in assigned]
         all_unassigned_nemar_durations.extend(
             fixation["duration"] * 1000 for fixation in unassigned
@@ -1226,18 +1296,25 @@ def summarize(
         duration_ms = event["nemar"]["duration"] * 1000 + 2
         nominal_errors.append(event["nominal_span_ms"] - duration_ms)
 
+    final_holdout = [event for event in all_rows if event["split"] == "final_holdout"]
+    final_counts = Counter(event["status"] for event in final_holdout)
+    split_counts = Counter(sentence["split"] for sentence in selected_sentences)
+    word_count = 0
+    skipped = 0
+    for sentence in selected_sentences:
+        word_count += len(sentence["words"])
+        for word in sentence["words"]:
+            if word["nfix"] is None or word["nfix"] == 0:
+                skipped += 1
+
     summary = {
         "total_fixation_slots": len(all_rows),
         "status_counts": counts,
         "holdout_status_counts": holdout_counts,
         "holdout_fixation_slots": len(holdout),
         "participants": sorted(set(event["participant_id"] for event in matches)),
-        "final_holdout_status_counts": dict(
-            Counter(event["status"] for event in all_rows if event["split"] == "final_holdout")
-        ),
-        "split_sentence_counts": dict(
-            Counter(sentence["split"] for sentence in selected_sentences)
-        ),
+        "final_holdout_status_counts": dict(final_counts),
+        "split_sentence_counts": dict(split_counts),
         "participant_condition_runs": len(blocks),
         "selected_sentences": len(selected_sentences),
         "matched_sentences": len(sentence_slots),
@@ -1245,12 +1322,8 @@ def summarize(
         "matched_participant_word_slots": len(word_slots),
         "matched_canonical_sentence_word_keys": len(words),
         "matched_first_fixations": sum(event["within_word_fixation"] == 1 for event in matches),
-        "all_word_slots_selected": sum(len(sentence["words"]) for sentence in selected_sentences),
-        "word_slots_not_fixated": sum(
-            word["nfix"] is None or word["nfix"] == 0
-            for sentence in selected_sentences
-            for word in sentence["words"]
-        ),
+        "all_word_slots_selected": word_count,
+        "word_slots_not_fixated": skipped,
         "time_error_ms": stats([event["time_error_ms"] for event in matches]),
         "absolute_time_error_ms": stats([abs(event["time_error_ms"]) for event in matches]),
         "duration_error_after_plus2_ms": stats([event["duration_error_ms"] for event in matches]),
@@ -1344,7 +1417,8 @@ def main():
         raise FileExistsError(f"Choose a new --out directory: {OUT}")
     started = time.monotonic()
     manifest_path = PUBLIC / "data/nemar_manifest.json"
-    manifest = {x["path"]: x["size"] for x in json.loads(manifest_path.read_text())}
+    files = json.loads(manifest_path.read_text())
+    manifest = {file["path"]: file["size"] for file in files}
     run_cache = {}
 
     def get_runs(participant, condition):

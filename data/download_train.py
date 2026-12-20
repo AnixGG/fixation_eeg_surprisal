@@ -9,7 +9,8 @@ from pathlib import Path
 
 
 def verify(path, entry):
-    if path.stat().st_size != entry["size"]:
+    size = path.stat().st_size
+    if size != entry["size"]:
         raise ValueError(f"Unexpected size: {path}")
     with path.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
@@ -28,20 +29,20 @@ def download(entry, target):
 
 
 def main():
+    folder = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--destination", type=Path, default=Path(__file__).resolve().parent / "local/data/train"
-    )
+    parser.add_argument("--destination", type=Path, default=folder / "local/data/train")
     parser.add_argument(
         "--verify-only", action="store_true", help="Check local files without contacting OSF"
     )
     args = parser.parse_args()
     manifest = Path(__file__).with_name("train_files.json")
     entries = json.loads(manifest.read_text())
+    destination = args.destination
     if not args.verify_only:
-        args.destination.mkdir(parents=True, exist_ok=True)
+        destination.mkdir(parents=True, exist_ok=True)
     for entry in entries:
-        target = args.destination / entry["name"]
+        target = destination / entry["name"]
         if target.exists() or args.verify_only:
             verify(target, entry)
         else:

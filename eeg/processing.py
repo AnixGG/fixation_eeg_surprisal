@@ -13,7 +13,8 @@ RI = [int(channel[1:]) - 1 for channel in ROI]
 
 
 def longest_same(values):
-    changes = np.flatnonzero(np.diff(values) != 0) + 1
+    changed = np.diff(values) != 0
+    changes = np.flatnonzero(changed) + 1
     edges = np.r_[0, changes, len(values)]
     lengths = np.diff(edges)
     longest = np.argmax(lengths)
@@ -25,7 +26,8 @@ def channel_checks(samples, participant):
     sd = np.std(samples_20hz, axis=0)
     log_sd = np.log10(np.maximum(sd, 1e-12))
     median = np.median(log_sd)
-    mad = 1.4826 * np.median(abs(log_sd - median))
+    deviations = abs(log_sd - median)
+    mad = 1.4826 * np.median(deviations)
     rows = []
     for channel_idx in range(128):
         values = np.asarray(samples[:, channel_idx], float) * 0.1
@@ -35,7 +37,8 @@ def channel_checks(samples, participant):
         ranges_uv = np.ptp(chunks, axis=1)
         flat = int(np.sum(ranges_uv < 0.5))
         missing = int(np.sum(~np.isfinite(values)))
-        bad = missing > 0 or plateau_samples / FS >= 5 or flat > 0
+        plateau_s = plateau_samples / FS
+        bad = missing > 0 or plateau_s >= 5 or flat > 0
         if bad:
             action = "excluded, no interpolation"
         else:
@@ -46,7 +49,7 @@ def channel_checks(samples, participant):
                 "participant": participant,
                 "channel": f"E{channel_idx + 1}",
                 "nonfinite_count": missing,
-                "longest_exact_plateau_s": plateau_samples / FS,
+                "longest_exact_plateau_s": plateau_s,
                 "plateau_start_s": plateau_start / FS,
                 "plateau_value_uv": values[plateau_start],
                 "flat_5s_windows": flat,
@@ -70,7 +73,8 @@ def sos(hp, lp=30):
 
 def filt(values, hp=0.1, lp=30):
     centered = values - np.median(values, axis=0)
-    return signal.sosfiltfilt(sos(hp, lp), centered, axis=0)
+    filters = sos(hp, lp)
+    return signal.sosfiltfilt(filters, centered, axis=0)
 
 
 def bounds(onset, window):
@@ -100,12 +104,14 @@ def mask_roi(values, guard=20):
     for start in range(0, len(values), 500):
         stop = min(start + 500, len(values))
         chunk = values[start:stop]
-        range_uv = np.max(np.ptp(chunk, axis=0))
+        channel_ranges = np.ptp(chunk, axis=0)
+        range_uv = np.max(channel_ranges)
         jump = False
         if len(chunk) > 1:
             changes = np.diff(chunk, axis=0)
             jump = np.max(abs(changes)) > 50
-        if range_uv > 200 or jump or not np.isfinite(chunk).all():
+        has_missing = not np.isfinite(chunk).all()
+        if range_uv > 200 or jump or has_missing:
             left = max(0, start - margin)
             right = min(len(values), stop + margin)
             valid[left:right] = False

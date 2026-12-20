@@ -23,8 +23,13 @@ def mask_hash(folder):
     return masks.hexdigest()
 
 
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
 def signature(folder):
-    qc = pd.read_csv(folder / "qc_decisions.csv").sort_values("observation_id")
+    qc = pd.read_csv(folder / "qc_decisions.csv")
+    qc = qc.sort_values("observation_id")
     cols = [
         "observation_id",
         "start_sample",
@@ -43,19 +48,21 @@ def signature(folder):
         "retained",
     ]
     rows = qc[cols].to_csv(index=False, lineterminator="\n")
+
     channels = pd.read_csv(folder / "channel_checks.csv")
     channels = channels.sort_values(["participant", "run_id", "channel"])
     flag_cols = ["participant", "run_id", "channel", "ROI", "technical_bad"]
     channel_flags = channels[flag_cols].to_csv(index=False, lineterminator="\n")
 
-    cohort = pd.read_csv(folder / "cohort.csv").sort_values("observation_id")
+    cohort = pd.read_csv(folder / "cohort.csv")
+    cohort = cohort.sort_values("observation_id")
     ids = "\n".join(cohort.observation_id)
     amplitudes = cohort.scalp90_uv.to_numpy("<f8")
     return {
-        "cohort_ids": hashlib.sha256(ids.encode()).hexdigest(),
-        "primary_amplitudes_float64_le": hashlib.sha256(amplitudes.tobytes()).hexdigest(),
-        "channel_flags": hashlib.sha256(channel_flags.encode()).hexdigest(),
-        "window_indices_and_QC_decisions": hashlib.sha256(rows.encode()).hexdigest(),
+        "cohort_ids": digest(ids.encode()),
+        "primary_amplitudes_float64_le": digest(amplitudes.tobytes()),
+        "channel_flags": digest(channel_flags.encode()),
+        "window_indices_and_QC_decisions": digest(rows.encode()),
         "continuous_masks_and_bad_bins": mask_hash(folder),
     }
 

@@ -12,40 +12,15 @@ import numpy as np
 from audit_nemar_nm000279 import DATA, table
 
 
-def load_events(path):
-    out = []
-    for i, row in enumerate(table(path)):
-        onset = float(row["onset"])
-        duration = float(row["duration"])
-        amplitude = None
-        if row["sacc_amplitude"] != "n/a":
-            amplitude = float(row["sacc_amplitude"])
-        out.append(
-            {
-                "row": i + 2,
-                "type": row["trial_type"],
-                "onset": onset,
-                "duration": duration,
-                "end": onset + duration,
-                "amp": amplitude,
-                "has_gaze_xy": row["gaze_x"] != "n/a" and row["gaze_y"] != "n/a",
-                "has_saccade_end_xy": row["sacc_endx"] != "n/a" and row["sacc_endy"] != "n/a",
-            }
-        )
-    return out
-
-
 def intervals(events):
-    out = []
     start = None
-    stop_triggers = {"trigger_10": "trigger_11", "trigger_12": "trigger_13"}
-    for event in events:
-        if event["type"] in stop_triggers:
+    stops = {"trigger_10": "trigger_11", "trigger_12": "trigger_13"}
+    for event in events.itertuples():
+        if event.trial_type in stops:
             start = event
-        elif start and event["type"] == stop_triggers[start["type"]]:
-            out.append([start["onset"], event["onset"]])
+        elif start and event.trial_type == stops[start.trial_type]:
+            yield start.onset, event.onset
             start = None
-    return out
 
 
 def stat(v):
@@ -81,6 +56,19 @@ def save_intervals(out, participant_gaps, summaries):
     (out / "fixation_intervals.json").write_text(json.dumps(summaries, indent=2) + "\n")
 
 
+def fixation_gaps(path):
+    events = table(path)
+    events["onset"] = events["onset"].astype(float)
+    onsets = events.loc[events["trial_type"] == "fixation", "onset"]
+    gaps = []
+    for start, stop in intervals(events):
+        inside = onsets.between(start, stop, inclusive="left")
+        current = onsets[inside]
+        intervals_s = current.diff().dropna()
+        gaps.extend(intervals_s)
+    return gaps
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path(__file__).with_name("intervals_generated"))
@@ -89,21 +77,8 @@ def main():
     participant_gaps = []
     summaries = []
     for participant in ("YAG", "YDG", "YIS"):
-        events = load_events(
-            DATA / f"sub-{participant}/eeg/sub-{participant}_task-nr_run-1_events.tsv"
-        )
-        fixations = [event for event in events if event["type"] == "fixation"]
-        gaps = []
-        for start, stop in intervals(events):
-            prev_onset = None
-            for event in fixations:
-                curr_onset = event["onset"]
-                if not start <= curr_onset < stop:
-                    continue
-                if prev_onset is not None:
-                    gaps.append(curr_onset - prev_onset)
-                prev_onset = curr_onset
-
+        path = DATA / f"sub-{participant}/eeg/sub-{participant}_task-nr_run-1_events.tsv"
+        gaps = fixation_gaps(path)
         counts = {}
         for limit_ms in [100, 250, 450, 500]:
             limit = limit_ms / 1000 - 1e-9

@@ -6,7 +6,6 @@ All output is written to the selected output directory, outside the dataset.
 
 import argparse
 import configparser
-import csv
 import gzip
 import hashlib
 import json
@@ -16,6 +15,7 @@ from collections import Counter
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 PUBLIC = Path(__file__).resolve().parents[2]
 ROOT = Path(os.environ.get("ZUCO2_INPUT_ROOT", PUBLIC / "data/local")).resolve()
@@ -24,8 +24,7 @@ OUT = Path(__file__).with_name("generated")
 
 
 def table(path):
-    with path.open(encoding="utf-8-sig", newline="") as stream:
-        return list(csv.DictReader(stream, delimiter="\t"))
+    return pd.read_csv(path, sep="\t", dtype=str, keep_default_na=False, encoding="utf-8-sig")
 
 
 def header(path):
@@ -51,68 +50,67 @@ def header(path):
 
 
 def count_events(path, last_sample_seconds=None):
-    counter = Counter()
-    out_of_bounds = Counter()
-    maximum_onset = float("-inf")
-    maximum_trigger_onset = float("-inf")
-    with path.open() as stream:
-        reader = csv.DictReader(stream, delimiter="\t")
-        fields = reader.fieldnames
-        for row in reader:
-            counter[row["trial_type"]] += 1
-            onset = float(row["onset"])
-            maximum_onset = max(maximum_onset, onset)
-            if row["trial_type"].startswith("trigger_"):
-                maximum_trigger_onset = max(maximum_trigger_onset, onset)
-            if last_sample_seconds is not None and onset > last_sample_seconds + 0.1:
-                out_of_bounds[row["trial_type"]] += 1
+    events = table(path)
+    types = events["trial_type"]
+    onset = events["onset"].astype(float)
+    triggers = onset[types.str.startswith("trigger_")]
+    outside = {}
+    if last_sample_seconds is not None:
+        late = types[onset > last_sample_seconds + 0.1]
+        outside = late.value_counts(sort=False).to_dict()
     return {
-        "columns": fields,
-        "counts": dict(counter),
-        "rows": sum(counter.values()),
-        "maximum_onset_seconds": maximum_onset,
-        "maximum_trigger_onset_seconds": maximum_trigger_onset,
-        "onsets_beyond_eeg_end_plus_100ms": dict(out_of_bounds),
+        "columns": list(events),
+        "counts": types.value_counts(sort=False).to_dict(),
+        "rows": len(events),
+        "maximum_onset_seconds": onset.max() if len(events) else float("-inf"),
+        "maximum_trigger_onset_seconds": triggers.max() if len(triggers) else float("-inf"),
+        "onsets_beyond_eeg_end_plus_100ms": outside,
     }
 
 
-def check_window(base, events, fixations, saccades):
-    event = next(event for event in fixations if abs(event["onset_seconds"] - 2.701) < 1e-9)
-    position = fixations.index(event)
-    prev_fixation = fixations[position - 1]
-    next_fixation = fixations[position + 1]
-    preceding_saccades = []
-    for saccade in saccades:
-        end = saccade["onset_seconds"] + saccade["duration_seconds"]
-        if end <= event["onset_seconds"] + 1e-9:
-            preceding_saccades.append(saccade)
-    incoming = max(
-        preceding_saccades, key=lambda row: row["onset_seconds"] + row["duration_seconds"]
-    )
+def check_markers(base, events, frequency):
+    trigger_markers = []
+    marker_file = Path(str(base) + "_eeg.vmrk")
+    for line in marker_file.read_text().splitlines():
+        if line.startswith("Mk"):
+            parts = line.split("=", 1)[1].split(",")
+            trigger_markers.append({"description": parts[1], "sample_0based": int(parts[2]) - 1})
+    triggers = events[events["trial_type"].str.startswith("trigger_")]
+    marker_errors = []
+    code_pairs = set()
+    for marker, trigger in zip(trigger_markers, triggers.to_dict("records")):
+        marker_time = marker["sample_0based"] / frequency
+        marker_errors.append(abs(marker_time - trigger["onset_seconds"]))
+        code_pairs.add((trigger["trial_type"], marker["description"]))
+    return trigger_markers, triggers, marker_errors, code_pairs
+
+
+def check_window(base, events, fixations):
+    onset = fixations["onset_seconds"]
+    target = (onset - 2.701).abs() < 1e-9
+    position = fixations.index[target][0]
+    event = fixations.iloc[position].to_dict()
+    prev_fixation = fixations.iloc[position - 1]
+    next_fixation = fixations.iloc[position + 1]
+    saccades = events[events["trial_type"] == "saccade"]
+    end = saccades["onset_seconds"] + saccades["duration_seconds"]
+    preceding = end[end <= event["onset_seconds"] + 1e-9]
+    incoming = saccades.loc[preceding.idxmax()].to_dict()
     info = header(Path(str(base) + "_eeg.vhdr"))
     assert info["orientation"] == "MULTIPLEXED" and info["binary_format"] == "IEEE_FLOAT_32"
     binary_path = base.parent / info["data_file"]
     width = len(info["channels"])
     assert binary_path.stat().st_size % (4 * width) == 0
-    binary = np.memmap(binary_path, mode="r", dtype="<f4").reshape(-1, width)
+    samples = np.memmap(binary_path, mode="r", dtype="<f4")
+    binary = samples.reshape(-1, width)
     frequency = info["frequency"]
     first_sample = int(np.ceil((event["onset_seconds"] + 0.3) * frequency - 1e-8))
     last_sample = int(np.floor((event["onset_seconds"] + 0.5) * frequency + 1e-8))
     channels = [info["channels"].index("E55"), info["channels"].index("E62")]
     raw_window = np.asarray(binary[first_sample : last_sample + 1, channels], dtype=np.float64)
-    uv_window = raw_window * np.array(info["resolution"])[channels]
-    trigger_markers = []
-    for line in Path(str(base) + "_eeg.vmrk").read_text().splitlines():
-        if line.startswith("Mk"):
-            parts = line.split("=", 1)[1].split(",")
-            trigger_markers.append({"description": parts[1], "sample_0based": int(parts[2]) - 1})
-    triggers = [event for event in events if event["trial_type"].startswith("trigger_")]
-    marker_errors = []
-    code_pairs = set()
-    for marker, trigger in zip(trigger_markers, triggers):
-        marker_time = marker["sample_0based"] / frequency
-        marker_errors.append(abs(marker_time - trigger["onset_seconds"]))
-        code_pairs.add((trigger["trial_type"], marker["description"]))
+    resolution = np.array(info["resolution"])[channels]
+    uv_window = raw_window * resolution
+    trigger_markers, triggers, marker_errors, code_pairs = check_markers(base, events, frequency)
     probe = {
         "participant": "YAG",
         "task": "nr",
@@ -159,37 +157,29 @@ def check_window(base, events, fixations, saccades):
 
 def sample():
     base = DATA / "sub-YAG/eeg/sub-YAG_task-nr_run-1"
-    rows = table(Path(str(base) + "_events.tsv"))
-    events = []
-    fixations = []
-    saccades = []
-    starts = []
-    stops = []
-    for i, row in enumerate(rows):
-        event = dict(row)
-        event["row_1based_including_header"] = i + 2
-        event["onset_seconds"] = float(row["onset"])
-        event["duration_seconds"] = float(row["duration"])
-        events.append(event)
-        if event["trial_type"] == "fixation":
-            fixations.append(event)
-        elif event["trial_type"] == "saccade":
-            saccades.append(event)
-        elif event["trial_type"] == "trigger_10":
-            starts.append(event["onset_seconds"])
-        elif event["trial_type"] == "trigger_11":
-            stops.append(event["onset_seconds"])
+    events = table(Path(str(base) + "_events.tsv"))
+    events["row_1based_including_header"] = events.index + 2
+    events["onset_seconds"] = events["onset"].astype(float)
+    events["duration_seconds"] = events["duration"].astype(float)
+    types = events["trial_type"]
+    fixations = events[types == "fixation"].reset_index(drop=True)
+    starts = events.loc[types == "trigger_10", "onset_seconds"]
+    stops = events.loc[types == "trigger_11", "onset_seconds"]
     intervals = []
     all_deltas = []
     eligible_next = []
     for index, start in enumerate(starts[:5]):
-        stop = next(value for value in stops if value > start)
-        current = [event for event in fixations if start <= event["onset_seconds"] < stop]
-        deltas = np.diff([event["onset_seconds"] for event in current])
-        all_deltas.extend(deltas.tolist())
-        for event, next_event in zip(current, current[1:]):
-            if event["duration_seconds"] >= 0.1 and event["onset_seconds"] + 0.5 <= stop:
-                eligible_next.append(next_event["onset_seconds"] - event["onset_seconds"])
+        stop = stops[stops > start].iloc[0]
+        inside = fixations["onset_seconds"].between(start, stop, inclusive="left")
+        current = fixations[inside]
+        onset = current["onset_seconds"]
+        deltas = onset.shift(-1) - onset
+        deltas = deltas.dropna()
+        all_deltas.extend(deltas)
+        long_enough = current["duration_seconds"] >= 0.1
+        fits_window = onset + 0.5 <= stop
+        eligible = long_enough & fits_window
+        eligible_next.extend(deltas.loc[eligible])
         intervals.append(
             {
                 "interval_1based": index + 1,
@@ -197,14 +187,14 @@ def sample():
                 "stop_trigger_11_seconds": stop,
                 "sentence_id": None,
                 "interpretation": "Candidate reading interval; trigger semantics and text key not documented in events",
-                "fixations": current,
+                "fixations": current.to_dict("records"),
                 "adjacent_pairs": len(deltas),
                 "next_before_500ms": int(np.sum(deltas < 0.5 - 1e-9)),
                 "next_before_300ms": int(np.sum(deltas < 0.3 - 1e-9)),
             }
         )
 
-    probe = check_window(base, events, fixations, saccades)
+    probe = check_window(base, events, fixations)
     all_deltas = np.asarray(all_deltas)
     eligible_next = np.asarray(eligible_next)
     return {
@@ -288,43 +278,30 @@ def read_word_tables():
     word_tables = []
     YAG_texts = {}
     for path in sorted((DATA / "derivatives/reading_measures").rglob("*.tsv")):
-        sentence_ids = set()
-        examples = []
-        count = 0
-        with path.open() as stream:
-            reader = csv.DictReader(stream, delimiter="\t")
-            fields = reader.fieldnames
-            for row in reader:
-                count += 1
-                sentence_ids.add(row["sentence_id"])
-                if len(examples) < 2:
-                    examples.append(
-                        {
-                            key: row[key]
-                            for key in ["sentence_id", "word_id", "word", "nfixations", "ffd"]
-                        }
-                    )
+        words = table(path)
+        ids = words["sentence_id"]
+        numeric_ids = ids.astype(int)
+        examples = ["sentence_id", "word_id", "word", "nfixations", "ffd"]
         word_tables.append(
             {
                 "file": str(path.relative_to(DATA)),
-                "rows": count,
-                "unique_sentence_ids": len(sentence_ids),
-                "minimum_sentence_id": min(map(int, sentence_ids)),
-                "maximum_sentence_id": max(map(int, sentence_ids)),
-                "columns": fields,
-                "examples": examples,
+                "rows": len(words),
+                "unique_sentence_ids": ids.nunique(),
+                "minimum_sentence_id": int(numeric_ids.min()),
+                "maximum_sentence_id": int(numeric_ids.max()),
+                "columns": list(words),
+                "examples": words[examples].head(2).to_dict("records"),
             }
         )
         if path.parent.name == "sub-YAG":
-            grouped = {}
-            for row in table(path):
-                grouped.setdefault(row["sentence_id"], []).append(
-                    (int(row["word_id"]), row["word"])
-                )
-            task = path.name.split("_task-")[1].split("_")[0]
-            YAG_texts[task] = [
-                " ".join(word for _, word in sorted(words)) for words in grouped.values()
-            ]
+            task_suffix = path.name.split("_task-")[1]
+            task = task_suffix.split("_")[0]
+            words["word_id"] = words["word_id"].astype(int)
+            texts = []
+            for _, group in words.groupby("sentence_id", sort=False):
+                ordered = group.sort_values(["word_id", "word"])
+                texts.append(" ".join(ordered["word"]))
+            YAG_texts[task] = texts
     return word_tables, YAG_texts
 
 
@@ -366,6 +343,27 @@ def source_info(paths):
     return result
 
 
+def count_physio_rows():
+    physio_paths = sorted(DATA.rglob("*physio.tsv.gz"))
+    physio_summary = []
+    for path in physio_paths:
+        with gzip.open(path, "rt") as stream:
+            count = sum(1 for _ in stream)
+        physio_summary.append({"file": str(path.relative_to(DATA)), "rows": count})
+    return physio_summary
+
+
+def count_texts(YAG_texts):
+    text_counts = {}
+    for task, texts in YAG_texts.items():
+        text_counts[task] = {
+            "presentation_ids": len(texts),
+            "unique_reconstructed_strings": len(set(texts)),
+        }
+    text_counts["total_unique_reconstructed_strings"] = len(set(YAG_texts["nr"] + YAG_texts["tsr"]))
+    return text_counts
+
+
 def main():
     global OUT
     parser = argparse.ArgumentParser(description=__doc__)
@@ -397,28 +395,18 @@ def main():
     per_run = check_runs(manifest, expected)
     word_tables, YAG_texts = read_word_tables()
     electrodes_path = DATA / "sub-YAG/eeg/sub-YAG_space-CapTrak_electrodes.tsv"
-    electrodes = table(electrodes_path)
+    electrodes = table(electrodes_path).to_dict("records")
     sample_result = sample()
     global_events = Counter()
     for run in per_run:
-        global_events.update(run.get("event_summary", {}).get("counts", {}))
+        summary = run.get("event_summary", {})
+        global_events.update(summary.get("counts", {}))
     coordinate_paths = sorted(DATA.rglob("*electrodes.tsv"))
-    physio_paths = sorted(DATA.rglob("*physio.tsv.gz"))
-    physio_summary = []
-    for path in physio_paths:
-        with gzip.open(path, "rt") as stream:
-            count = sum(1 for _ in stream)
-        physio_summary.append({"file": str(path.relative_to(DATA)), "rows": count})
+    physio_summary = count_physio_rows()
     selected_integrity = check_files(expected)
     after = source_info(paths)
     assert before == after, "A source file changed during this read-only audit"
-    text_counts = {}
-    for task, texts in YAG_texts.items():
-        text_counts[task] = {
-            "presentation_ids": len(texts),
-            "unique_reconstructed_strings": len(set(texts)),
-        }
-    text_counts["total_unique_reconstructed_strings"] = len(set(YAG_texts["nr"] + YAG_texts["tsr"]))
+    text_counts = count_texts(YAG_texts)
     metadata = {}
     for name in [
         "dataset_description.json",
@@ -429,6 +417,13 @@ def main():
         "derivatives/reading_measures/task-nr_desc-wordmeasures_beh.json",
     ]:
         metadata[name] = json.loads((DATA / name).read_text())
+    coordinate_hashes = set()
+    for path in coordinate_paths:
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        coordinate_hashes.add(digest)
+
+    missing_extensions = Counter(Path(entry["path"]).suffix for entry in missing)
+    local_extensions = Counter(path.suffix for path in paths)
     evidence = {
         "dataset": "nm000279",
         "version": "v1.0.0",
@@ -440,17 +435,15 @@ def main():
         "local_bytes": sum(value[0] for value in before.values()),
         "missing_files": missing,
         "size_mismatches": mismatches,
-        "missing_extensions": dict(Counter(Path(entry["path"]).suffix for entry in missing)),
-        "local_extensions": dict(Counter(path.suffix for path in paths)),
-        "participants": table(DATA / "participants.tsv"),
+        "missing_extensions": dict(missing_extensions),
+        "local_extensions": dict(local_extensions),
+        "participants": table(DATA / "participants.tsv").to_dict("records"),
         "runs": per_run,
         "word_tables": word_tables,
         "YAG_electrodes": electrodes,
         "global_event_counts": dict(global_events),
         "electrode_files": len(coordinate_paths),
-        "unique_electrode_file_hashes": len(
-            {hashlib.sha256(path.read_bytes()).hexdigest() for path in coordinate_paths}
-        ),
+        "unique_electrode_file_hashes": len(coordinate_hashes),
         "physio_files": physio_summary,
         "selected_file_integrity_checks": selected_integrity,
         "YAG_text_counts": text_counts,

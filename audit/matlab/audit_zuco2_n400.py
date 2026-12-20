@@ -28,13 +28,16 @@ def obj_at(file, group, field, index):
 
 
 def numeric(obj):
-    return np.array([]) if empty(obj) else np.asarray(obj[()]).reshape(-1)
+    if empty(obj):
+        return np.array([])
+    return np.asarray(obj[()]).reshape(-1)
 
 
 def text(obj):
     if empty(obj) or obj.attrs.get("MATLAB_class") != b"char":
         return None
-    return np.asarray(obj[()], dtype="<u2").tobytes().decode("utf-16le")
+    data = np.asarray(obj[()], dtype="<u2")
+    return data.tobytes().decode("utf-16le")
 
 
 def describe(file, obj, depth=0):
@@ -135,7 +138,8 @@ def word_fixations(file, words, fixation_table, saccade_table, clock, eeg):
     events = []
     word_covariates = []
     for word_idx in range(words["rawET"].shape[0]):
-        word_text = text(obj_at(file, words, "content", word_idx))
+        content = obj_at(file, words, "content", word_idx)
+        word_text = text(content)
         et_cells = obj_at(file, words, "rawET", word_idx)
         eeg_cells = obj_at(file, words, "rawEEG", word_idx)
         amplitudes = numeric(obj_at(file, words, "inSacc_amp", word_idx))
@@ -157,7 +161,8 @@ def word_fixations(file, words, fixation_table, saccade_table, clock, eeg):
                 continue
             start_ms = float(fixation_et[0, 0])
             stop_ms = float(fixation_et[-1, 0])
-            onset_idx = int(np.argmin(np.abs(clock - start_ms)))
+            time_errors = np.abs(clock - start_ms)
+            onset_idx = int(np.argmin(time_errors))
             fixation_eeg = file[eeg_cells[fix_idx, 0]]
             event = {
                 "word": word_text,
@@ -225,9 +230,12 @@ def check_window(file, sent, trials):
     row = first["onset_row_0based"]
     eeg = obj_at(file, sent, "rawData", 0)
     window = eeg[row + 150 : row + 251, :]
-    finite_channels = np.flatnonzero(np.isfinite(window).all(axis=0))
+    valid_channels = np.isfinite(window).all(axis=0)
+    finite_channels = np.flatnonzero(valid_channels)
     anonymous_columns = finite_channels[:3]
-    word_covariates = trials[0]["word_covariates"][first["word_position_1based"] - 1]
+    selected_eeg = window[:, anonymous_columns]
+    word_idx = first["word_position_1based"] - 1
+    word_covariates = trials[0]["word_covariates"][word_idx]
     diagnostic = {
         "participant": "YAG",
         "task": "NR",
@@ -240,8 +248,8 @@ def check_window(file, sent, trials):
         "window_rows_0based_inclusive": [row + 150, row + 250],
         "fully_finite_channel_columns_1based": (finite_channels + 1).tolist(),
         "anonymous_diagnostic_columns_1based": (anonymous_columns + 1).tolist(),
-        "anonymous_column_means_native_units": window[:, anonymous_columns].mean(axis=0).tolist(),
-        "anonymous_three_column_mean_native_units": float(window[:, anonymous_columns].mean()),
+        "anonymous_column_means_native_units": selected_eeg.mean(axis=0).tolist(),
+        "anonymous_three_column_mean_native_units": float(selected_eeg.mean()),
         "named_Cz_CPz_Pz_mean": None,
         "named_ROI_blocker": "No local channel labels/order or chanlocs verified; anonymous columns are not anatomical labels",
         "baseline_correction": "none; numerical extraction check only",
@@ -249,15 +257,13 @@ def check_window(file, sent, trials):
         "saccade_mapping_warning": "Do not join allSaccades to allFixations by row: naive duration reconstruction fails in this sample",
     }
     words = obj_at(file, sent, "word", 0)
-    word_idx = first["word_position_1based"] - 1
     fix_idx = first["within_word_fixation_1based"] - 1
     eeg_cells = obj_at(file, words, "rawEEG", word_idx)
     local = file[eeg_cells[fix_idx, 0]][()]
     parent = eeg[row : row + len(local), :]
     joint = np.isfinite(local) & np.isfinite(parent)
-    diagnostic["word_eeg_matches_sentence_eeg_on_joint_finite_samples"] = bool(
-        np.array_equal(local[joint], parent[joint])
-    )
+    same_values = np.array_equal(local[joint], parent[joint])
+    diagnostic["word_eeg_matches_sentence_eeg_on_joint_finite_samples"] = bool(same_values)
     diagnostic["word_eeg_joint_finite_values"] = int(joint.sum())
     diagnostic["word_eeg_nan_count"] = int(np.isnan(local).sum())
     diagnostic["corresponding_sentence_eeg_nan_count"] = int(np.isnan(parent).sum())
@@ -336,6 +342,31 @@ def source_info(paths):
     return result
 
 
+def input_files(train_only):
+    subsets = ["train"] if train_only else ["train", "test"]
+    paths = []
+    for subset in subsets:
+        folder = ROOT / "data" / subset
+        paths.extend(folder.glob("*.mat"))
+    paths.sort()
+    expected = json.loads((PUBLIC / "data/train_files.json").read_text())
+    if not train_only:
+        manifest = PUBLIC / "data/zuco_test_manifest.json"
+        test_files = json.loads(manifest.read_text())
+        expected.extend(test_files["files"])
+    required = set()
+    for entry in expected:
+        name = entry["name"]
+        subset = "train" if "_NR." in name or "_TSR." in name else "test"
+        required.add((subset, name))
+    found = {(p.parent.name, p.name) for p in paths}
+    if found != required:
+        missing = sorted(required - found)
+        unexpected = sorted(found - required)
+        raise ValueError(f"Input file set differs: missing={missing}, unexpected={unexpected}")
+    return paths, subsets
+
+
 def main():
     global OUT
     parser = argparse.ArgumentParser(description=__doc__)
@@ -354,25 +385,7 @@ def main():
     if OUT.exists() and any(OUT.iterdir()):
         raise FileExistsError(f"Choose a new output directory: {OUT}")
     started = time.monotonic()
-    subsets = ["train"] if args.train_only else ["train", "test"]
-    paths = []
-    for subset in subsets:
-        folder = ROOT / "data" / subset
-        paths.extend(folder.glob("*.mat"))
-    paths.sort()
-    expected = json.loads((PUBLIC / "data/train_files.json").read_text())
-    if not args.train_only:
-        expected += json.loads((PUBLIC / "data/zuco_test_manifest.json").read_text())["files"]
-    required = set()
-    for entry in expected:
-        name = entry["name"]
-        subset = "train" if "_NR." in name or "_TSR." in name else "test"
-        required.add((subset, name))
-    found = {(p.parent.name, p.name) for p in paths}
-    if found != required:
-        raise ValueError(
-            f"Input file set differs: missing={sorted(required - found)}, unexpected={sorted(found - required)}"
-        )
+    paths, subsets = input_files(args.train_only)
     before = source_info(paths)
     records = inventory(paths)
     schemas = {}

@@ -20,14 +20,17 @@ def check_file(path, expected):
 
 
 def read_cohort(path):
-    cohort = pd.read_csv(path).sort_values("observation_id")
+    rows = pd.read_csv(path)
+    cohort = rows.sort_values("observation_id")
     reference = json.loads((ROOT / "eeg/reproduction.json").read_text())
     hashes = reference["exact_replay_sha256"]
     ids = "\n".join(cohort.observation_id)
-    if hashlib.sha256(ids.encode()).hexdigest() != hashes["cohort_ids"]:
+    id_hash = hashlib.sha256(ids.encode()).hexdigest()
+    if id_hash != hashes["cohort_ids"]:
         raise ValueError("EEG observation IDs differ from the reference")
     amplitudes = cohort.scalp90_uv.to_numpy("<f8").tobytes()
-    if hashlib.sha256(amplitudes).hexdigest() != hashes["primary_amplitudes_float64_le"]:
+    amplitude_hash = hashlib.sha256(amplitudes).hexdigest()
+    if amplitude_hash != hashes["primary_amplitudes_float64_le"]:
         raise ValueError("EEG amplitudes differ from the reference")
     if cohort.duplicated(KEY).any():
         raise ValueError("Multiple retained fixations for one word")
@@ -52,14 +55,18 @@ def read_fixations(path):
         "next_fixation_onset",
     ]
     events = pd.read_csv(path, usecols=columns, keep_default_na=False)
-    first = events.condition.eq("NR") & events.within_word_fixation.eq(1)
-    events = events.loc[first].drop(columns=["condition", "within_word_fixation"])
-    return events.rename(
+    is_nr = events["condition"] == "NR"
+    first_visit = events["within_word_fixation"] == 1
+    filtered_events = events.loc[is_nr & first_visit]
+
+    renamed_events = filtered_events.rename(
         columns={
             "matlab_fixation_id": "observation_id",
             "fixation_duration": "current_fixation_duration",
         }
     )
+    dropped_events = renamed_events.drop(columns=["condition", "within_word_fixation"])
+    return dropped_events
 
 
 def read_words(path):
@@ -89,8 +96,10 @@ def add_previous_word(data, words):
         }
     )
     data = data.merge(previous, on=KEY, how="left", validate="one_to_one")
-    available = data.previous_word_id.notna()
-    if not available.equals(data.word_id.gt(1)):
+
+    available = data["previous_word_id"].notna()
+    expected = data["word_id"] > 1
+    if not available.equals(expected):
         raise ValueError("Unexpected gap in the previous word catalogue")
     data["previous_word_id"] = data.previous_word_id.astype("Int64")
     data["previous_word_length"] = data.previous_word_length.astype("Int64")
@@ -102,17 +111,23 @@ def add_previous_word(data, words):
 
 
 def build_dataset(cohort, events, words):
-    data = cohort.merge(events, on=EVENT_KEY, how="left", validate="one_to_one")
-    if data.nemar_fixation_id.isna().any() or data.nemar_fixation_id.duplicated().any():
+    fixations = cohort.merge(events, on=EVENT_KEY, how="left", validate="one_to_one")
+    fixation_ids = fixations["nemar_fixation_id"]
+    if fixation_ids.isna().any() or fixation_ids.duplicated().any():
         raise ValueError("Missing or repeated NEMAR fixation")
-    data = data.merge(words, on=KEY, how="left", validate="one_to_one", suffixes=("", "_catalog"))
-    if not data.word.eq(data.word_catalog).all():
+
+    matched_words = fixations.merge(
+        words, on=KEY, how="left", validate="one_to_one", suffixes=("", "_catalog")
+    )
+    same_word = matched_words["word"].eq(matched_words["word_catalog"])
+    if not same_word.all():
         raise ValueError("Missing or inconsistent word in predictor table")
-    data = data.drop(columns="word_catalog")
-    data["next_fixation_delta_s"] = data.next_fixation_onset - data.fixation_onset
-    data["long_fixation"] = data.current_fixation_duration >= 0.45
-    data = add_previous_word(data, words)
-    return data.sort_values("observation_id").reset_index(drop=True)
+
+    data = matched_words.drop(columns="word_catalog")
+    data["next_fixation_delta_s"] = data["next_fixation_onset"] - data["fixation_onset"]
+    data["long_fixation"] = data["current_fixation_duration"] >= 0.45
+    with_previous = add_previous_word(data, words)
+    return with_previous.sort_values("observation_id").reset_index(drop=True)
 
 
 def save_dataset(data, out):

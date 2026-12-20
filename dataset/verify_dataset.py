@@ -26,24 +26,30 @@ def check_rows(data):
         "previous_word_length",
     ]
     required = data.drop(columns=previous)
-    if required.isna().any().any():
+    missing = required.isna().any()
+    if missing.any():
         raise ValueError("Missing EEG, word or fixation data")
 
-    first = data.word_id.eq(1)
-    if data.loc[first, previous].notna().any().any():
+    first = data["word_id"] == 1
+    first_words = data.loc[first, previous]
+    other_words = data.loc[~first, previous]
+    if first_words.notna().any().any():
         raise ValueError("First word has a predecessor")
-    if data.loc[~first, previous].isna().any().any():
+    if other_words.isna().any().any():
         raise ValueError("Missing previous word")
-    if not data.previous_word_available.eq(~first).all():
+    if not data["previous_word_available"].eq(~first).all():
         raise ValueError("Incorrect previous word flag")
-    prev_ids = data.loc[~first, "previous_word_id"]
-    if not prev_ids.eq(data.loc[~first, "word_id"] - 1).all():
+
+    expected_ids = data.loc[~first, "word_id"] - 1
+    if not other_words["previous_word_id"].eq(expected_ids).all():
         raise ValueError("Previous word IDs are out of sequence")
 
-    numeric = data.select_dtypes(include="number").drop(columns=previous, errors="ignore")
+    numeric = required.select_dtypes(include="number")
     if not np.isfinite(numeric).all().all():
         raise ValueError("Non-finite measurement")
-    if (data.current_fixation_duration <= 0).any() or (data.previous_fixation_duration <= 0).any():
+    invalid_current = data["current_fixation_duration"] <= 0
+    invalid_previous = data["previous_fixation_duration"] <= 0
+    if invalid_current.any() or invalid_previous.any():
         raise ValueError("Invalid fixation duration")
     if (data.incoming_saccade_amplitude < 0).any():
         raise ValueError("Negative saccade amplitude")
@@ -70,17 +76,15 @@ def summarize(data, path):
 
 
 def participant_counts(data):
-    return (
-        data.groupby("participant_id")
-        .agg(
-            observations=("observation_id", "size"),
-            sentence_ids=("sentence_id", "nunique"),
-            distinct_texts=("sentence_text", "nunique"),
-            previous_word_available=("previous_word_available", "sum"),
-            duration_ge_450_ms=("long_fixation", "sum"),
-        )
-        .reset_index()
+    participants = data.groupby("participant_id")
+    counts = participants.agg(
+        observations=("observation_id", "size"),
+        sentence_ids=("sentence_id", "nunique"),
+        distinct_texts=("sentence_text", "nunique"),
+        previous_word_available=("previous_word_available", "sum"),
+        duration_ge_450_ms=("long_fixation", "sum"),
     )
+    return counts.reset_index()
 
 
 def main():
@@ -98,7 +102,8 @@ def main():
         if actual[name] != value:
             raise ValueError(f"{name}: expected {value}, got {actual[name]}")
     counts = pd.read_csv(HERE / "participants.csv")
-    pd.testing.assert_frame_equal(participant_counts(data), counts)
+    actual_counts = participant_counts(data)
+    pd.testing.assert_frame_equal(actual_counts, counts)
     print(f"Verified {len(data)} observations from {len(counts)} participants")
 
 

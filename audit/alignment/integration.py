@@ -1,7 +1,6 @@
 """Extend the existing audited clock/duration/gaze matching, without EEG fits."""
 
 import argparse
-import csv
 import hashlib
 import json
 import tempfile
@@ -61,30 +60,9 @@ def sha(p):
     return digest.hexdigest()
 
 
-def csvwrite(p, rows, fields=None):
-    p = Path(p)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    if isinstance(rows, pd.DataFrame):
-        rows.to_csv(p, index=False)
-        return
-    if not fields:
-        columns = {}
-        for row in rows:
-            columns.update(row)
-        fields = list(columns)
-    if not fields:
-        raise ValueError("Do not create fake empty tables: " + str(p))
-    with p.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(stream, fieldnames=fields)
-        writer.writeheader()
-        for row in rows:
-            values = {}
-            for key, value in row.items():
-                if isinstance(value, (list, dict)):
-                    values[key] = json.dumps(clean(value), ensure_ascii=False)
-                else:
-                    values[key] = clean(value)
-            writer.writerow(values)
+def csvwrite(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    alignment.write_csv(path, rows, mode="w")
 
 
 def log(msg):
@@ -99,7 +77,8 @@ def mat_sent(f, p, sid):
     needed = {"inSacc_amp", "inSacc_duration", "rawET", "fixPositions"}
     if needed.issubset(words.keys()):
         return alignment.mat_sent(f, p, "NR", sid)
-    text = alignment.txt(alignment.ref(f, sentences, "content", sid - 1))
+    content = alignment.ref(f, sentences, "content", sid - 1)
+    text = alignment.txt(content)
     sentence = {
         "participant": p,
         "condition": "NR",
@@ -216,7 +195,9 @@ def containing_interval(sentence, run, clock):
     valid = [e for e in sentence["events"] if e["status"] != "INVALID"]
     if not clock["accepted"] or not valid:
         return None
-    predicted = np.array([e["start_ms"] - clock["constant_offset_ms"] for e in valid]) / 1000
+    offset = clock["constant_offset_ms"]
+    times_ms = [event["start_ms"] - offset for event in valid]
+    predicted = np.array(times_ms) / 1000
     hits = []
     for interval in run["intervals"]:
         after_start = predicted >= interval["start"] - 0.004
@@ -242,17 +223,31 @@ def negative_control(sentence, run, test, rival, participant, run_id):
     }
 
 
+def reuse_match(original, run, pilot_matches, fixation_id):
+    known = pilot_matches[fixation_id]
+    event_idx = int(known["nemar_event_row_including_header"]) - 2
+    fixation = run["events"][event_idx]
+    assert (
+        fixation["type"] == "fixation"
+        and abs(fixation["onset"] - float(known["fixation_onset"])) < 1e-10
+    )
+    assert (
+        original.get("rawET_values_sha256_float64_le")
+        == known["matlab_rawET_values_sha256_float64_le"]
+    ), fixation_id
+    row = dict(known)
+    row["prior_match_reused"] = True
+    return row
+
+
 def match_sentence(sentence, block, run, pilot_matches, word_lookup, matches, decisions):
     participant = block["participant"]
     run_id = block["run"]
     sentence_id = sentence["sentence_id"]
     clock = block["clock"]
     eeg = block["eeg"]
-    sentence["split"] = (
-        "extension_holdout"
-        if sentence_id not in clock.get("selected_sentence_ids", [])
-        else "calibration"
-    )
+    calibration_ids = clock.get("selected_sentence_ids", [])
+    sentence["split"] = "calibration" if sentence_id in calibration_ids else "extension_holdout"
     interval = containing_interval(sentence, run, clock)
     new_events = []
     for event in sentence["events"]:
@@ -267,19 +262,7 @@ def match_sentence(sentence, block, run, pilot_matches, word_lookup, matches, de
         reused = fixation_id in pilot_matches
         row = None
         if reused:
-            known = pilot_matches[fixation_id]
-            event_idx = int(known["nemar_event_row_including_header"]) - 2
-            fixation = run["events"][event_idx]
-            assert (
-                fixation["type"] == "fixation"
-                and abs(fixation["onset"] - float(known["fixation_onset"])) < 1e-10
-            )
-            assert (
-                original.get("rawET_values_sha256_float64_le")
-                == known["matlab_rawET_values_sha256_float64_le"]
-            ), fixation_id
-            row = dict(known)
-            row["prior_match_reused"] = True
+            row = reuse_match(original, run, pilot_matches, fixation_id)
             state = "MATCHED"
             reason = "existing_validated_pair_source_hash_and_event_identity_checked"
         else:
@@ -328,9 +311,10 @@ def match_sentence(sentence, block, run, pilot_matches, word_lookup, matches, de
 def remove_collisions(matches, decisions):
     counts = Counter(match["nemar_fixation_id"] for match in matches)
     duplicates = {k for k, v in counts.items() if v > 1}
-    conflicts = {
-        match["matlab_fixation_id"] for match in matches if match["nemar_fixation_id"] in duplicates
-    }
+    conflicts = set()
+    for match in matches:
+        if match["nemar_fixation_id"] in duplicates:
+            conflicts.add(match["matlab_fixation_id"])
     for decision in decisions:
         if decision["matlab_fixation_id"] in conflicts:
             decision.update(status="AMBIGUOUS", reason="cross_sentence_duplicate_NEMAR_event")
@@ -379,14 +363,17 @@ def add_catalog_rows(sentences, participant, sent_out, words_out):
 
 def load_pilot(pilot):
     matches = pd.read_csv(pilot / "matches.csv", keep_default_na=False)
-    matches = matches[matches.condition == "NR"]
-    pilot_matches = {row["matlab_fixation_id"]: row for row in matches.to_dict("records")}
+    nr_matches = matches[matches["condition"] == "NR"]
+    pilot_matches = {}
+    for row in nr_matches.to_dict("records"):
+        pilot_matches[row["matlab_fixation_id"]] = row
+
     evidence = jread(pilot / "evidence.json")
-    pilot_blocks = {
-        (block["participant"], block["run"]): block
-        for block in evidence["blocks"]
-        if block["condition"] == "NR"
-    }
+    pilot_blocks = {}
+    for block in evidence["blocks"]:
+        if block["condition"] == "NR":
+            key = block["participant"], block["run"]
+            pilot_blocks[key] = block
     return pilot_matches, pilot_blocks
 
 
@@ -429,6 +416,37 @@ def add_controls(sentences, runs, block, negatives):
     )
 
 
+def read_sentences(path, participant):
+    with h5py.File(path, "r") as mat_file:
+        sentence_count = mat_file["sentenceData"]["word"].shape[0]
+        assert sentence_count == 349, (participant, sentence_count)
+        sentences = {}
+        for sentence_id in range(1, sentence_count + 1):
+            sentences[sentence_id] = mat_sent(mat_file, participant, sentence_id)
+    return sentences
+
+
+def prepare_block(participant, run_id, run_data, runs, sentences, pilot_blocks, manifest_size):
+    first_id, last_id = CONFIG["matching"]["canonical_sentence_ranges"][run_id - 1]
+    if (participant, run_id) in pilot_blocks:
+        clock = deepcopy(pilot_blocks[participant, run_id]["clock"])
+    else:
+        clock = anchor_clock(sentences, runs, run_id)
+    eeg = alignment.header_info(run_data, manifest_size)
+    block = {
+        "participant": participant,
+        "condition": "NR",
+        "run": run_id,
+        "clock": clock,
+        "eeg": eeg,
+        "canonical_sentence_range": [first_id, last_id],
+        "presentation_count": len(run_data["intervals"]),
+        "expected_count": last_id - first_id + 1,
+        "reused_prior_clock": (participant, run_id) in pilot_blocks,
+    }
+    return block
+
+
 def run(OUT, pilot):
     start = time.monotonic()
     paths = sorted((ROOT / "data/train").glob("*_NR.mat"))
@@ -460,34 +478,15 @@ def run(OUT, pilot):
             / f"derivatives/reading_measures/sub-{participant}/sub-{participant}_task-nr_desc-wordmeasures_beh.tsv"
         )
         alignment.track(lookup_path)
-        word_lookup = {
-            (int(w["sentence_id"]), int(w["word_id"])): w for w in alignment.table(lookup_path)
-        }
-        with h5py.File(path, "r") as mat_file:
-            sentence_count = mat_file["sentenceData"]["word"].shape[0]
-            assert sentence_count == 349, (participant, sentence_count)
-            sentences = {}
-            for sentence_id in range(1, sentence_count + 1):
-                sentences[sentence_id] = mat_sent(mat_file, participant, sentence_id)
+        word_lookup = alignment.read_words(lookup_path)
+        sentences = read_sentences(path, participant)
         add_catalog_rows(sentences, participant, sentence_rows, word_rows)
         for run_id, run_data in enumerate(runs, 1):
-            first_id, last_id = CONFIG["matching"]["canonical_sentence_ranges"][run_id - 1]
-            if (participant, run_id) in pilot_blocks:
-                clock = deepcopy(pilot_blocks[participant, run_id]["clock"])
-            else:
-                clock = anchor_clock(sentences, runs, run_id)
-            eeg = alignment.header_info(run_data, manifest_size)
-            block = {
-                "participant": participant,
-                "condition": "NR",
-                "run": run_id,
-                "clock": clock,
-                "eeg": eeg,
-                "canonical_sentence_range": [first_id, last_id],
-                "presentation_count": len(run_data["intervals"]),
-                "expected_count": last_id - first_id + 1,
-                "reused_prior_clock": (participant, run_id) in pilot_blocks,
-            }
+            block = prepare_block(
+                participant, run_id, run_data, runs, sentences, pilot_blocks, manifest_size
+            )
+            first_id, last_id = block["canonical_sentence_range"]
+            clock = block["clock"]
             blocks.append(block)
             log(
                 f"{participant}/run{run_id}: clock={clock['accepted']}, presentations={len(run_data['intervals'])}"
@@ -529,6 +528,29 @@ def run(OUT, pilot):
     return result
 
 
+def fixation_neighbors(events):
+    fixations = events[events["trial_type"] == "fixation"]
+    fixes = fixations.sort_values("onset", kind="stable")
+    rows = fixes.index.to_series()
+    fixes["prev_row"] = rows.shift()
+    fixes["prev_duration"] = fixes.duration.shift()
+    fixes["next_row"] = rows.shift(-1)
+    fixes["next_onset"] = fixes.onset.shift(-1)
+
+    return fixes
+
+
+def saccade_errors(events, incoming):
+    rows = incoming["incoming_saccade_row"].astype(int)
+    saccades = events.loc[rows].copy()
+    saccades.index = incoming.index
+    gap = incoming.fixation_onset - saccades.onset - saccades.duration
+    amp_error = (incoming.incoming_saccade_amplitude - saccades.sacc_amplitude).abs()
+    wrong_type = saccades["trial_type"] != "saccade"
+    wrong_gap = ~gap.between(-1e-9, 0.0040001)
+    return wrong_type | wrong_gap | (amp_error > 1e-10)
+
+
 def check_physical_events(OUT):
     matches = pd.read_csv(OUT / "matched_fixations.csv")
     summary = []
@@ -536,50 +558,38 @@ def check_physical_events(OUT):
     for (participant, run), group in matches.groupby(["participant_id", "run_id"]):
         path = ROOT / group.iloc[0].source_file_nemar
         events = pd.read_csv(path, sep="\t", na_values=["n/a"])
-        events["row"] = np.arange(len(events)) + 2
-        ordered = events[events.trial_type == "fixation"].sort_values("onset", kind="stable")
-        row_index = {int(v): i for i, v in enumerate(ordered.row)}
-        fixations = ordered.to_dict("records")
-        count_prev = count_next = count_sac = 0
-        for match in group.itertuples():
-            i = row_index[int(match.nemar_event_row_including_header)]
-            actual = fixations[i]
-            prev_fix = fixations[i - 1] if i else None
-            next_fix = fixations[i + 1] if i + 1 < len(fixations) else None
-            if abs(actual["duration"] - match.fixation_duration) > 1e-10:
-                errors.append([match.matlab_fixation_id, "current_duration"])
-            if prev_fix:
-                count_prev += 1
-                if (
-                    int(match.previous_fixation_row) != prev_fix["row"]
-                    or abs(match.previous_fixation_duration - prev_fix["duration"]) > 1e-10
-                ):
-                    errors.append([match.matlab_fixation_id, "previous_physical_fixation"])
-            if next_fix:
-                count_next += 1
-                if (
-                    int(match.next_fixation_row) != next_fix["row"]
-                    or abs(match.next_fixation_onset - next_fix["onset"]) > 1e-10
-                ):
-                    errors.append([match.matlab_fixation_id, "next_physical_fixation"])
-            if np.isfinite(match.incoming_saccade_row):
-                saccade = events.iloc[int(match.incoming_saccade_row) - 2]
-                gap = match.fixation_onset - saccade.onset - saccade.duration
-                count_sac += 1
-                if (
-                    saccade.trial_type != "saccade"
-                    or not (-1e-9 <= gap <= 0.0040001)
-                    or abs(match.incoming_saccade_amplitude - saccade.sacc_amplitude) > 1e-10
-                ):
-                    errors.append([match.matlab_fixation_id, "incoming_saccade"])
+        events.index += 2
+        fixes = fixation_neighbors(events)
+        group = group.set_index("nemar_event_row_including_header")
+        current = fixes.loc[group.index]
+        prev = current.prev_row.notna()
+        following = current.next_row.notna()
+        failed = pd.DataFrame(index=group.index)
+        failed["current_duration"] = (current.duration - group.fixation_duration).abs() > 1e-10
+        prev_error = (current.prev_duration - group.previous_fixation_duration).abs()
+        failed["previous_physical_fixation"] = prev & (
+            (current.prev_row != group.previous_fixation_row) | (prev_error > 1e-10)
+        )
+        next_error = (current.next_onset - group.next_fixation_onset).abs()
+        failed["next_physical_fixation"] = following & (
+            (current.next_row != group.next_fixation_row) | (next_error > 1e-10)
+        )
+
+        incoming = group[np.isfinite(group.incoming_saccade_row)]
+        failed["incoming_saccade"] = False
+        failed.loc[incoming.index, "incoming_saccade"] = saccade_errors(events, incoming)
+        invalid = failed[failed.any(axis=1)]
+        for row, checks in invalid.iterrows():
+            for reason in checks.index[checks]:
+                errors.append([group.at[row, "matlab_fixation_id"], reason])
         summary.append(
             {
                 "participant_id": participant,
                 "run": run,
                 "matched_events_checked": len(group),
-                "previous_physical_checked": count_prev,
-                "next_physical_checked": count_next,
-                "incoming_saccade_checked": count_sac,
+                "previous_physical_checked": int(prev.sum()),
+                "next_physical_checked": int(following.sum()),
+                "incoming_saccade_checked": len(incoming),
             }
         )
     csvwrite(OUT / "physical_event_covariate_checks.csv", summary)

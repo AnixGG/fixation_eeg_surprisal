@@ -73,7 +73,8 @@ def inspect(root, r):
 
 def writej(p, x):
     temp = p.with_suffix(p.suffix + ".writing")
-    temp.write_text(json.dumps(x, ensure_ascii=False, indent=2) + "\n")
+    content = json.dumps(x, ensure_ascii=False, indent=2)
+    temp.write_text(content + "\n")
     temp.replace(p)
 
 
@@ -122,25 +123,28 @@ def fetch(root, out, r):
     part.parent.mkdir(parents=True, exist_ok=True)
     url = r.get("bytes_url") or r["url"]
     assert url.startswith(BASE), url
+    expected_size = r["size"]
     for attempt in range(1, 9):
-        if part.exists() and part.stat().st_size > r["size"]:
-            part.rename(part.with_name(part.name + f".oversize-{attempt}"))
-        if not part.exists() or part.stat().st_size != r["size"]:
+        if part.exists() and part.stat().st_size > expected_size:
+            new_name = part.name + f".oversize-{attempt}"
+            part.rename(part.with_name(new_name))
+        if not part.exists() or part.stat().st_size != expected_size:
             result = download_part(url, part)
             if result.returncode:
-                log(
-                    f"RETRY {attempt} {relative_path}: curl{result.returncode} {result.stderr.strip()[:250]}"
-                )
+                message = result.stderr.strip()[:250]
+                log(f"RETRY {attempt} {relative_path}: curl{result.returncode} {message}")
                 if result.returncode == 33 and part.exists():
-                    part.rename(part.with_name(part.name + f".range-unsupported-{attempt}"))
+                    new_name = part.name + f".range-unsupported-{attempt}"
+                    part.rename(part.with_name(new_name))
                 time.sleep(min(2 * attempt, 10))
                 continue
-        if not part.exists() or part.stat().st_size != r["size"]:
+        if not part.exists() or part.stat().st_size != expected_size:
             log(f"RETRY {attempt} {relative_path}: unexpected downloaded size")
             continue
         digest = checksum(part, r["checksum_algorithm"])
         if digest != r["checksum"]:
-            part.rename(part.with_name(part.name + f".checksum-failed-{attempt}"))
+            new_name = part.name + f".checksum-failed-{attempt}"
+            part.rename(part.with_name(new_name))
             log(f"RETRY {attempt} {relative_path}: checksum mismatch")
             continue
         backup = install_file(part, target, out, relative_path)
@@ -160,7 +164,11 @@ def download_files(root, out, todo, jobs):
     installed = []
     errors = []
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        futures = {pool.submit(fetch, root, out, entry): entry for entry in todo}
+        futures = {}
+        for entry in todo:
+            task = pool.submit(fetch, root, out, entry)
+            futures[task] = entry
+
         for future in as_completed(futures):
             try:
                 installed.append(future.result())
@@ -172,6 +180,18 @@ def download_files(root, out, todo, jobs):
                 {"installed": installed, "errors": errors, "requested": len(todo)},
             )
     return installed, errors
+
+
+def read_manifest(manifest):
+    rows = json.loads(manifest.read_text())
+    assert isinstance(rows, list)
+    paths = {entry["path"] for entry in rows}
+    assert len(paths) == len(rows)
+    for entry in rows:
+        path = Path(entry["path"])
+        assert not path.is_absolute() and ".." not in path.parts
+        assert entry["checksum_algorithm"] in ["git", "sha256"]
+    return rows
 
 
 def main():
@@ -189,11 +209,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     root = args.destination.resolve()
     root.mkdir(parents=True, exist_ok=True)
-    rows = json.loads(args.manifest.read_text())
-    assert isinstance(rows, list) and len({entry["path"] for entry in rows}) == len(rows)
-    for entry in rows:
-        assert not Path(entry["path"]).is_absolute() and ".." not in Path(entry["path"]).parts
-        assert entry["checksum_algorithm"] in ["git", "sha256"]
+    rows = read_manifest(args.manifest)
     lock = (out / "download.lock").open("a+")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     if (out / "completion.json").exists():
@@ -207,9 +223,8 @@ def main():
         if check["status"] != "verified":
             todo.append(entry)
     required_bytes = sum(entry["size"] for entry in todo)
-    log(
-        f"PLAN {dict(Counter(check['status'] for check in before))}; download at most {required_bytes / 1e9:.3f} GB"
-    )
+    before_counts = Counter(check["status"] for check in before)
+    log(f"PLAN {dict(before_counts)}; download at most {required_bytes / 1e9:.3f} GB")
     if shutil.disk_usage(root).free < required_bytes + 1024**3:
         raise RuntimeError("Not enough disk space including 1 GiB reserve")
     start = time.monotonic()
@@ -222,6 +237,8 @@ def main():
             continue
         if curr["status"] != "verified" or prev["mtime_ns"] != curr.get("mtime_ns"):
             changed_files.append(prev["path"])
+    after_counts = Counter(check["status"] for check in after)
+    preserved = [entry for entry in installed if entry["preserved_original"]]
     result = {
         "dataset": "nm000279",
         "version": "v1.0.0",
@@ -230,13 +247,13 @@ def main():
         "destination": str(root),
         "manifest_files": len(rows),
         "expected_bytes": sum(entry["size"] for entry in rows),
-        "before_counts": dict(Counter(check["status"] for check in before)),
-        "after_counts": dict(Counter(check["status"] for check in after)),
+        "before_counts": dict(before_counts),
+        "after_counts": dict(after_counts),
         "installed_files": len(installed),
         "installed_payload_bytes": sum(entry["size"] for entry in installed),
         "errors": errors,
         "previously_good_files_changed": changed_files,
-        "preserved_originals": [entry for entry in installed if entry["preserved_original"]],
+        "preserved_originals": preserved,
         "elapsed_download_and_final_verify_s": time.monotonic() - start,
         "script_sha256": checksum(Path(__file__), "sha256"),
     }

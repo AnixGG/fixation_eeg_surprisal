@@ -49,8 +49,9 @@ def main():
     if args.out.exists():
         raise FileExistsError(args.out)
     blocks = pd.read_csv(args.table)
-    counts = blocks[["MATCHED", "AMBIGUOUS", "UNMATCHED", "INVALID"]].sum(axis=1)
-    blocks["percent"] = 100 * blocks.MATCHED / counts
+    statuses = ["MATCHED", "AMBIGUOUS", "UNMATCHED", "INVALID"]
+    total = blocks[statuses].sum(axis=1)
+    blocks["percent"] = 100 * blocks["MATCHED"] / total
     rates = blocks.pivot(index="participant", columns="run", values="percent")
     save_coverage(args.out, blocks, rates)
 

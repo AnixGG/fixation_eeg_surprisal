@@ -101,12 +101,13 @@ def download(entry, destination):
         log(f"VERIFIED {entry['name']} (already downloaded)")
         return
 
+    expected_size = entry["size"]
     failures = 0
     while not STOP.is_set():
         offset = file_size(partial)
-        if offset > entry["size"]:
+        if offset > expected_size:
             raise RuntimeError(f"Partial file is larger than expected: {partial}")
-        if offset == entry["size"]:
+        if offset == expected_size:
             verify(partial, entry)
             partial.rename(target)
             log(f"VERIFIED {entry['name']}")
@@ -116,7 +117,7 @@ def download(entry, destination):
         returncode, error = download_part(entry, partial)
 
         saved = file_size(partial)
-        if saved == entry["size"]:
+        if saved == expected_size:
             continue
         if returncode in (23, 33):
             raise RuntimeError(f"Cannot save/resume {entry['name']}: {error.strip()}")
@@ -127,8 +128,9 @@ def download(entry, destination):
         if failures >= 20:
             raise RuntimeError(f"20 attempts without progress: {entry['name']}: {error.strip()}")
         log(f"RETRY {entry['name']}; saved {saved} bytes; {error.strip()}")
-        delay = 2 ** min(failures + 1, 5)
-        STOP.wait(min(30, delay))
+        exponent = min(failures + 1, 5)
+        delay = min(30, 2**exponent)
+        STOP.wait(delay)
 
     raise InterruptedError("Download stopped; partial files are preserved")
 
@@ -151,7 +153,11 @@ def progress(entries, destination):
 
 def download_files(entries, destination, jobs):
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        pending = {pool.submit(download, entry, destination) for entry in entries}
+        pending = set()
+        for entry in entries:
+            task = pool.submit(download, entry, destination)
+            pending.add(task)
+
         previous, _, _ = progress(entries, destination)
         previous_time = time.monotonic()
         errors = []
@@ -167,10 +173,12 @@ def download_files(entries, destination, jobs):
             saved, total, complete = progress(entries, destination)
             now = time.monotonic()
             elapsed = max(now - previous_time, 0.001)
-            speed = (saved - previous) / elapsed / 1e6
+            new_bytes = saved - previous
+            speed = new_bytes / elapsed / 1e6
+            percent = 100 * saved / total
             log(
                 f"PROGRESS {saved / 1e9:.2f}/{total / 1e9:.2f} GB "
-                f"({100 * saved / total:.1f}%); {speed:.2f} MB/s; {complete}/{len(entries)} verified"
+                f"({percent:.1f}%); {speed:.2f} MB/s; {complete}/{len(entries)} verified"
             )
             previous, previous_time = saved, now
     return errors
@@ -184,7 +192,8 @@ def main():
         "--status", action="store_true", help="Show saved bytes without network access"
     )
     args = parser.parse_args()
-    entries = json.loads(MANIFEST.read_text())["files"]
+    manifest = json.loads(MANIFEST.read_text())
+    entries = manifest["files"]
     destination = args.destination.resolve()
     if args.status:
         saved, total, complete = progress(entries, destination)
@@ -201,7 +210,8 @@ def main():
         except BlockingIOError:
             raise SystemExit("Another downloader is already running for this directory")
         saved, total, _ = progress(entries, destination)
-        required = total - saved + 2 * 1024**3
+        remaining = total - saved
+        required = remaining + 2 * 1024**3
         if shutil.disk_usage(destination).free < required:
             raise SystemExit("Not enough free disk space (including a 2 GiB reserve)")
         for signum in (signal.SIGINT, signal.SIGTERM):

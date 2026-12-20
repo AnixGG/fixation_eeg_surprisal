@@ -47,20 +47,25 @@ def native_decisions(events, signal, valid, blinks):
             epoch = signal[epoch_start:epoch_stop]
             epoch_ptp = np.max(np.ptp(epoch, axis=0))
 
-        blink_overlap = (blinks.onset < onset + 0.7) & (blinks.end > onset - 0.3)
+        starts_before_end = blinks["onset"] < onset + 0.7
+        ends_after_start = blinks["end"] > onset - 0.3
+        blink_overlap = starts_before_end & ends_after_start
         blink = bool(blink_overlap.any())
         prev_duration = event.previous_fixation_duration
         curr_duration = event.fixation_duration
         amplitude = event.incoming_saccade_amplitude
         all_finite = np.isfinite([prev_duration, amplitude, curr_duration]).all()
-        ocular_complete = all_finite and prev_duration > 0 and curr_duration > 0 and amplitude >= 0
+        positive_durations = prev_duration > 0 and curr_duration > 0
+        ocular_complete = all_finite and positive_durations and amplitude >= 0
+        ptp_ok = np.isfinite(epoch_ptp) and epoch_ptp <= 150
+
         checks = [
             (event.EEG_chain_eligible, "EEG_clock_or_chain_not_verified"),
             (window_ok, "primary_window_outside_EEG"),
             (in_presentation, "primary_window_crosses_presentation"),
             (all_finite, "missing_physical_oculomotor_covariate"),
             (epoch_valid, "masked_interval_or_edge"),
-            (np.isfinite(epoch_ptp) and epoch_ptp <= 150, "epoch_ROI_ptp_over150_or_unavailable"),
+            (ptp_ok, "epoch_ROI_ptp_over150_or_unavailable"),
             (not blink, "blink_guard_overlap"),
         ]
         reasons = ";".join(label for ok, label in checks if not ok)
@@ -89,14 +94,29 @@ def native_decisions(events, signal, valid, blinks):
     return pd.DataFrame(rows)
 
 
+def read_blinks(prefix):
+    physical = pd.read_csv(
+        str(prefix) + "_events.tsv",
+        sep="\t",
+        usecols=["trial_type", "onset", "duration"],
+    )
+    is_blink = physical["trial_type"] == "blink"
+    blinks = physical.loc[is_blink].copy()
+    blinks["end"] = blinks.onset + blinks.duration
+    return blinks
+
+
 def process_run(data, participant, run, events, members, out):
     prefix = data / f"sub-{participant}/eeg/sub-{participant}_task-nr_run-{run}"
     samples, names = read_eeg(prefix)
-    channels = pd.DataFrame(channel_checks(samples, participant)).assign(run_id=run)
+    checks = channel_checks(samples, participant)
+    channels = pd.DataFrame(checks)
+    channels["run_id"] = run
     bad = set(channels.loc[channels.technical_bad, "channel"])
     scalp = [name for name in members if name not in bad]
     if len(scalp) != 90 or bad.intersection(ROI):
         raise ValueError(f"{participant} run {run}: frozen reference or ROI unavailable")
+
     channel_ids = [names.index(name) for name in ROI + ["E8", "E25"]]
     scalp_ids = [names.index(name) for name in scalp]
     ref = signal_for_ref(samples, scalp_ids)
@@ -106,18 +126,15 @@ def process_run(data, participant, run, events, members, out):
     native = filtered[:, : len(ROI)]
     filtered_ref = filtered[:, -1]
     referenced = native - filtered_ref[:, None]
+
     native_mask, native_bins = mask_roi(native)
     ref_mask, ref_bins = mask_roi(referenced)
     save_masks(out, participant, run, native_mask, ref_mask, native_bins, ref_bins)
+
     if events.empty:
         return channels, pd.DataFrame()
-    physical = pd.read_csv(
-        str(prefix) + "_events.tsv",
-        sep="\t",
-        usecols=["trial_type", "onset", "duration"],
-    )
-    blinks = physical.loc[physical.trial_type.eq("blink")].copy()
-    blinks["end"] = blinks.onset + blinks.duration
+
+    blinks = read_blinks(prefix)
     decisions = native_decisions(events, native, native_mask, blinks)
     check_reference(decisions, events, native, filtered_ref, referenced, ref_mask)
     return channels, decisions
@@ -125,9 +142,11 @@ def process_run(data, participant, run, events, members, out):
 
 def check_reference(decisions, events, native, filtered_ref, referenced, ref_mask):
     native_pass = decisions.native_complete
-    onsets = events.fixation_onset.to_numpy()[native_pass.to_numpy()]
+    all_onsets = events["fixation_onset"].to_numpy()
+    onsets = all_onsets[native_pass.to_numpy()]
     roi_mean = native.mean(axis=1) - filtered_ref
     decisions.loc[native_pass, "scalp90_uv"] = means(roi_mean, onsets)[:, 0]
+
     epoch_ranges = []
     mask_checks = []
     for onset in onsets:
@@ -135,11 +154,13 @@ def check_reference(decisions, events, native, filtered_ref, referenced, ref_mas
         channel_ranges = np.ptp(referenced[start:stop], axis=0)
         epoch_ranges.append(float(channel_ranges.max()))
         mask_checks.append(ref_mask[start:stop].all())
+
     decisions.loc[native_pass, "new_epoch_ptp_uv"] = epoch_ranges
     mask_pass = np.asarray(mask_checks, dtype=bool)
     decisions["new_mask_pass"] = pd.Series(pd.NA, index=decisions.index, dtype="boolean")
     decisions.loc[native_pass, "new_mask_pass"] = mask_pass
-    ptp_pass = decisions.loc[native_pass, "new_epoch_ptp_uv"].to_numpy() <= 150
+    updated_ranges = decisions.loc[native_pass, "new_epoch_ptp_uv"]
+    ptp_pass = updated_ranges.to_numpy() <= 150
     decisions["retained"] = False
     decisions.loc[native_pass, "retained"] = mask_pass & ptp_pass
     reasons = np.full(len(onsets), "retained_old_and_new_QC", dtype=object)
@@ -156,8 +177,11 @@ def prepare_output(out):
 
 
 def save_tables(out, all_channels, all_decisions):
-    pd.concat(all_channels).to_csv(out / "channel_checks.csv", index=False)
-    decisions = pd.concat(all_decisions).sort_values("observation_id")
+    channels = pd.concat(all_channels)
+    channels.to_csv(out / "channel_checks.csv", index=False)
+
+    combined = pd.concat(all_decisions)
+    decisions = combined.sort_values("observation_id")
     decisions.to_csv(out / "qc_decisions.csv", index=False)
     cohort = decisions.loc[
         decisions.retained,
@@ -234,10 +258,24 @@ def load_fixations(alignment):
         "EEG_chain_eligible",
     ]
     matches = pd.read_csv(path, usecols=cols)
-    first = matches.loc[matches.condition.eq("NR") & matches.within_word_fixation.eq(1)]
+    is_nr = matches["condition"] == "NR"
+    first_visit = matches["within_word_fixation"] == 1
+    first = matches.loc[is_nr & first_visit]
     if first.matlab_fixation_id.duplicated().any() or first.EEG_chain_eligible.dtype != bool:
         raise ValueError("Invalid observation IDs or chain flags")
     return first
+
+
+def check_coordinates(nemar, participant, membership, members):
+    coordinates = pd.read_csv(
+        nemar / f"sub-{participant}/eeg/sub-{participant}_space-CapTrak_electrodes.tsv",
+        sep="\t",
+    )
+    scalp = coordinates.loc[coordinates.z >= 0.02, "name"].tolist()
+    axes = ["x", "y", "z"]
+    same_positions = np.array_equal(coordinates[axes], membership[axes])
+    if scalp != members or not same_positions:
+        raise ValueError(f"Head coordinates differ from the frozen template: {participant}")
 
 
 def main():
@@ -256,20 +294,12 @@ def main():
     all_channels = []
     all_decisions = []
     for participant in sorted(first_fixations.participant_id.unique()):
-        coordinates = pd.read_csv(
-            args.nemar / f"sub-{participant}/eeg/sub-{participant}_space-CapTrak_electrodes.tsv",
-            sep="\t",
-        )
-        scalp = coordinates.loc[coordinates.z >= 0.02, "name"].tolist()
-        axes = ["x", "y", "z"]
-        same_positions = np.array_equal(coordinates[axes], membership[axes])
-        if scalp != members or not same_positions:
-            raise ValueError(f"Head coordinates differ from the frozen template: {participant}")
+        check_coordinates(args.nemar, participant, membership, members)
+        is_participant = first_fixations["participant_id"] == participant
         for run in range(1, 8):
             print(f"{participant} NR run {run}", flush=True)
-            subset = first_fixations.loc[
-                first_fixations.participant_id.eq(participant) & first_fixations.run_id.eq(run)
-            ]
+            is_run = first_fixations["run_id"] == run
+            subset = first_fixations.loc[is_participant & is_run]
             channels, decisions = process_run(args.nemar, participant, run, subset, members, out)
             all_channels.append(channels)
             if not decisions.empty:

@@ -1,7 +1,6 @@
 """Local GPT-2 word surprisals with strict character/token alignment."""
 
 import argparse
-import csv
 import hashlib
 import json
 import os
@@ -26,7 +25,8 @@ def normalize_text(text):
 
 
 def frequency_form(word):
-    word = unicodedata.normalize("NFKC", word).casefold()
+    normalized = unicodedata.normalize("NFKC", word)
+    word = normalized.casefold()
     start_idx = 0
     end_idx = len(word)
     while start_idx < end_idx and unicodedata.category(word[start_idx]).startswith("P"):
@@ -80,12 +80,11 @@ def language_catalog(path):
     catalog = {}
     keys = []
     failures = []
-    for (participant, sentence_id), group in words.groupby(
-        ["participant_id", "sentence_id"], sort=True
-    ):
-        group = group.sort_values("word_id")
-        text = normalize_text(str(group.iloc[0].sentence_text))
-        sentence_words = [normalize_text(str(word)) for word in group.word]
+    sentences = words.groupby(["participant_id", "sentence_id"], sort=True)
+    for (participant, sentence_id), group in sentences:
+        ordered_words = group.sort_values("word_id")
+        text = normalize_text(str(ordered_words.iloc[0]["sentence_text"]))
+        sentence_words = [normalize_text(str(word)) for word in ordered_words["word"]]
         content = json.dumps([text, sentence_words], ensure_ascii=False)
         key = hashlib.sha256(content.encode()).hexdigest()
         keys.append(
@@ -130,7 +129,8 @@ def model_load(path):
         path, local_files_only=True, torch_dtype=torch.float32, attn_implementation="eager"
     )
     model = model.to("cpu").eval()
-    assert model.config.n_layer == 12 and model.config.n_embd == 768 and model.config.n_head == 12
+    config = model.config
+    assert config.n_layer == 12 and config.n_embd == 768 and config.n_head == 12
     torch.manual_seed(20261019)
     torch.set_num_threads(4)
     torch.use_deterministic_algorithms(True)
@@ -151,8 +151,10 @@ def token_surprisals(model, sequences):
         logits = output.logits[:, :-1].float()
         log_probs = torch.log_softmax(logits, dim=-1)
         target = ids[:, 1:].unsqueeze(-1)
-        token_log_probs = log_probs.gather(-1, target).squeeze(-1)
-        bits = (-token_log_probs / np.log(2)).cpu().numpy()
+        target_log_probs = log_probs.gather(-1, target)
+        token_log_probs = target_log_probs.squeeze(-1)
+        surprisal = -token_log_probs / np.log(2)
+        bits = surprisal.cpu().numpy()
 
     result = []
     for i, sequence in enumerate(sequences):
@@ -220,13 +222,14 @@ def add_words(word_rows, key, sentence, token_word, bits):
         if normalized_word:
             frequency = wordfreq.word_frequency(normalized_word, "en", wordlist="large", minimum=0)
             zipf = wordfreq.zipf_frequency(normalized_word, "en", wordlist="large", minimum=0)
+        surprisal = float(np.sum(bits[token_indices]))
         word_rows.append(
             {
                 "language_key": key,
                 "word_id": curr_word_idx + 1,
                 "word": word,
                 "word_position": curr_word_idx + 1,
-                "surprisal": float(np.sum(bits[token_indices])),
+                "surprisal": surprisal,
                 "token_count": len(token_indices),
                 "log_frequency": zipf,
                 "frequency_per_token": frequency,
@@ -240,9 +243,11 @@ def add_words(word_rows, key, sentence, token_word, bits):
 
 
 def check_prefix(checks, key, sentence, encoded, bits, word_rows, model):
-    cut = max(1, len(encoded["input_ids"]) // 2)
-    prefix = token_surprisals(model, [encoded["input_ids"][:cut]])[0]
-    error = float(np.max(abs(prefix - bits[:cut])))
+    tokens = encoded["input_ids"]
+    cut = max(1, len(tokens) // 2)
+    prefix = token_surprisals(model, [tokens[:cut]])[0]
+    differences = abs(prefix - bits[:cut])
+    error = float(np.max(differences))
     assert error < 1e-4, (key, error)
     sentence_rows = word_rows[-len(sentence["words"]) :]
     word_sum = sum(row["surprisal"] for row in sentence_rows)
@@ -257,6 +262,24 @@ def check_prefix(checks, key, sentence, encoded, bits, word_rows, model):
             "token_sum_equals_word_sum": abs(token_sum - word_sum) < 1e-8,
         }
     )
+
+
+def match_predictors(words, keys, word_rows):
+    predictions = pd.DataFrame(word_rows)
+    identity = pd.DataFrame(keys)
+    base = words[["participant_id", "sentence_id", "word_id", "word"]].copy()
+    sentence_key = ["participant_id", "sentence_id"]
+    keyed_words = base.merge(identity, on=sentence_key, validate="many_to_one")
+    predictors = predictions.drop(columns="word")
+    mapped = keyed_words.merge(
+        predictors,
+        on=["language_key", "word_id"],
+        how="left",
+        validate="many_to_one",
+    )
+    word_key = [*sentence_key, "word_id"]
+    assert not mapped.duplicated(word_key).any()
+    return mapped, identity
 
 
 def run(catalog_path, model_path, out):
@@ -279,29 +302,14 @@ def run(catalog_path, model_path, out):
             if len(checks) < 6:
                 check_prefix(checks, key, sentence, encoded, bits, word_rows, model)
         print(f"GPT-2 {min(start + 12, len(valid))}/{len(valid)} sentence representations")
-    predictions = pd.DataFrame(word_rows)
-    identity = pd.DataFrame(keys)
-    base = words[["participant_id", "sentence_id", "word_id", "word"]].copy()
-    mapped = base.merge(identity, on=["participant_id", "sentence_id"], validate="many_to_one")
-    mapped = mapped.merge(
-        predictions.drop(columns="word"),
-        on=["language_key", "word_id"],
-        how="left",
-        validate="many_to_one",
-    )
-    assert not mapped.duplicated(["participant_id", "sentence_id", "word_id"]).any()
+
+    mapped, identity = match_predictors(words, keys, word_rows)
     save_results(out, mapped, token_rows, identity, checks, failures)
 
 
 def save_rows(path, rows):
-    with path.open("w", newline="", encoding="utf-8") as stream:
-        columns = {}
-        for row in rows:
-            columns.update(row)
-        fields = list(columns)
-        writer = csv.DictWriter(stream, fieldnames=fields)
-        writer.writeheader()
-        writer.writerows(rows)
+    data = pd.DataFrame(rows, dtype=object)
+    data.to_csv(path, index=False, lineterminator="\r\n")
 
 
 def save_results(out, words, tokens, keys, checks, failures):
