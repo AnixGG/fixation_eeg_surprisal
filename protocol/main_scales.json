@@ -1,0 +1,62 @@
+{
+  "surprisal": {
+    "mean": 8.080211520671893,
+    "sd": 6.11032164048621,
+    "ddof": 0,
+    "transform": "identity"
+  },
+  "log_frequency": {
+    "mean": 5.083421178267927,
+    "sd": 1.4437164073166648,
+    "ddof": 0,
+    "transform": "identity"
+  },
+  "word_length": {
+    "mean": 5.7679270505108375,
+    "sd": 2.732398715419026,
+    "ddof": 0,
+    "transform": "identity"
+  },
+  "word_position": {
+    "mean": 12.375489353575862,
+    "sd": 8.97891526452471,
+    "ddof": 0,
+    "transform": "identity"
+  },
+  "previous_word_surprisal": {
+    "mean": 7.023330509692967,
+    "sd": 5.808521498509253,
+    "ddof": 0,
+    "transform": "identity"
+  },
+  "previous_word_log_frequency": {
+    "mean": 5.6561158365701365,
+    "sd": 1.5636603740050907,
+    "ddof": 0,
+    "transform": "identity"
+  },
+  "previous_word_length": {
+    "mean": 4.669403608830326,
+    "sd": 2.6667420839180327,
+    "ddof": 0,
+    "transform": "identity"
+  },
+  "previous_fixation_duration": {
+    "mean": 0.20297791891852543,
+    "sd": 0.09153066813054155,
+    "ddof": 0,
+    "transform": "log1p"
+  },
+  "incoming_saccade_amplitude": {
+    "mean": 1.4774545400410677,
+    "sd": 0.5713904136861234,
+    "ddof": 0,
+    "transform": "log1p"
+  },
+  "current_fixation_duration": {
+    "mean": 0.20516115997352574,
+    "sd": 0.08172824126391595,
+    "ddof": 0,
+    "transform": "log1p"
+  }
+}

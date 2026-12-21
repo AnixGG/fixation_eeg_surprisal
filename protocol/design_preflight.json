@@ -1,0 +1,82 @@
+[
+  {
+    "model": "BASE",
+    "n": 27239,
+    "participants": 16,
+    "fixed_columns": 5,
+    "fixed_rank": 5,
+    "condition_number": 2.8122640637838643,
+    "observation_ids_sha256": "29ea5e6da936510b6e20ff900161abf9e50ab6dfb1e8a6aca6cfe5c03d7a8f53",
+    "fit_performed": false
+  },
+  {
+    "model": "PREVIOUS_FIXATION",
+    "n": 27239,
+    "participants": 16,
+    "fixed_columns": 6,
+    "fixed_rank": 6,
+    "condition_number": 2.8123901697202873,
+    "observation_ids_sha256": "29ea5e6da936510b6e20ff900161abf9e50ab6dfb1e8a6aca6cfe5c03d7a8f53",
+    "fit_performed": false
+  },
+  {
+    "model": "INCOMING_SACCADE",
+    "n": 27239,
+    "participants": 16,
+    "fixed_columns": 6,
+    "fixed_rank": 6,
+    "condition_number": 2.835281392479881,
+    "observation_ids_sha256": "29ea5e6da936510b6e20ff900161abf9e50ab6dfb1e8a6aca6cfe5c03d7a8f53",
+    "fit_performed": false
+  },
+  {
+    "model": "CURRENT_FIXATION",
+    "n": 27239,
+    "participants": 16,
+    "fixed_columns": 6,
+    "fixed_rank": 6,
+    "condition_number": 2.8404073929780127,
+    "observation_ids_sha256": "29ea5e6da936510b6e20ff900161abf9e50ab6dfb1e8a6aca6cfe5c03d7a8f53",
+    "fit_performed": false
+  },
+  {
+    "model": "FULL",
+    "n": 27239,
+    "participants": 16,
+    "fixed_columns": 8,
+    "fixed_rank": 8,
+    "condition_number": 2.8637351052871627,
+    "observation_ids_sha256": "29ea5e6da936510b6e20ff900161abf9e50ab6dfb1e8a6aca6cfe5c03d7a8f53",
+    "fit_performed": false
+  },
+  {
+    "model": "duration_interaction",
+    "n": 27239,
+    "participants": 16,
+    "fixed_columns": 7,
+    "fixed_rank": 7,
+    "condition_number": 8.124758139102285,
+    "observation_ids_sha256": "29ea5e6da936510b6e20ff900161abf9e50ab6dfb1e8a6aca6cfe5c03d7a8f53",
+    "fit_performed": false
+  },
+  {
+    "model": "previous_word_BASE",
+    "n": 26413,
+    "participants": 16,
+    "fixed_columns": 5,
+    "fixed_rank": 5,
+    "condition_number": 2.7989072743854853,
+    "observation_ids_sha256": "08cab639c0161396f3d9c9a2518aab4c96a540584c70345be1ced3034bc1b600",
+    "fit_performed": false
+  },
+  {
+    "model": "previous_word_EXTENDED",
+    "n": 26413,
+    "participants": 16,
+    "fixed_columns": 8,
+    "fixed_rank": 8,
+    "condition_number": 3.091910833517476,
+    "observation_ids_sha256": "08cab639c0161396f3d9c9a2518aab4c96a540584c70345be1ced3034bc1b600",
+    "fit_performed": false
+  }
+]

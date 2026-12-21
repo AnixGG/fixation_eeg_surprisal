@@ -15,3 +15,5 @@ Of the 95,393 NR pairs, 91,010 also passed the EEG marker-clock and recording-bo
 The [EEG preprocessing and quality control stage](eeg/README.md) retains 27,239 first saved word fixations from 16 participants. It measures mean upper-scalp-referenced EEG 250–450 ms after fixation onset. The complete replay reproduced the archived observation IDs, QC decisions and amplitudes. The [word predictor stage](language/README.md) assigns GPT-2 surprisal, frequency, length and position to 105341 word rows. All 27239 retained EEG observations have a matching predictor row. [Reproduction and comparison with the original analyses](audit/README.md)
 
 The [fixation-level dataset](dataset/README.md) joins the retained EEG windows to physical eye movements and word predictors. Its 27239 observations cover 322 sentence IDs and 317 distinct texts. The preceding fixation and the preceding word are identified separately.
+
+The [v2.1 statistical protocol](protocol/README.md) defines the predictor scales and model comparisons. Its preflight reproduces the five main and three auxiliary design matrices without fitting models.

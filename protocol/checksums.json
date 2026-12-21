@@ -1,0 +1,14 @@
+{
+  "archived_sources": {
+    "analysis_plan_v2_1.json": "ad98ebece3121b229cc28c1fcaac65b1c8f6f7e9c7ef6a4f2ace62c6ea302998",
+    "analysis_plan_v2_1.md": "b5257fe20c1146e245144519c0285a305e62bb2f9a95c4325d555baf239b6801",
+    "src/v2_1_contract.py": "9dd53f522533a59f78f8a61817dc79a196e15c944f50372121e24487ba2c8714"
+  },
+  "files": {
+    "protocol/plan.json": "bd9670c64762133b6f67f3d61127f23eb7aa677a2497e15aa8cd4cabf3db587a",
+    "protocol/main_scales.json": "b85b9f4f03d4d16974afadfb7503f2b010705a2b56b250cff13d23299ea79745",
+    "protocol/design_preflight.json": "87adbeeef1a335a122612bd5e251b8a4478f503e33e3a22bafb0586e917a6a04",
+    "dataset/summary.json": "06f4195cae283b78fdafa92b349962187621b1abc4143eeabda21f24fce1b785",
+    "eeg/processing.json": "8925a7381833686731907079496614c1f806dddddb403f5dfbe6b99a2dfae9f8"
+  }
+}

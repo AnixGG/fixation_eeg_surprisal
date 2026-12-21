@@ -1,0 +1,301 @@
+{
+  "version": "2.1",
+  "created_date": "2026-11-02",
+  "models": {
+    "family": "Gaussian_LMM",
+    "response_column": "scalp90_HP0.1",
+    "response_alias": "EEG_mean_250_450",
+    "specifications": {
+      "BASE": [
+        "surprisal",
+        "log_frequency",
+        "word_length",
+        "word_position"
+      ],
+      "PREVIOUS_FIXATION": [
+        "surprisal",
+        "log_frequency",
+        "word_length",
+        "word_position",
+        "previous_fixation_duration"
+      ],
+      "INCOMING_SACCADE": [
+        "surprisal",
+        "log_frequency",
+        "word_length",
+        "word_position",
+        "incoming_saccade_amplitude"
+      ],
+      "CURRENT_FIXATION": [
+        "surprisal",
+        "log_frequency",
+        "word_length",
+        "word_position",
+        "current_fixation_duration"
+      ],
+      "FULL": [
+        "surprisal",
+        "log_frequency",
+        "word_length",
+        "word_position",
+        "previous_fixation_duration",
+        "incoming_saccade_amplitude",
+        "current_fixation_duration"
+      ]
+    },
+    "random_effects": [
+      {
+        "group": "participant_id",
+        "effect": "intercept"
+      },
+      {
+        "group": "sentence_id",
+        "effect": "intercept"
+      }
+    ],
+    "crossed": true,
+    "fit": {
+      "estimator": "ML",
+      "reuse_scope": "same_checked_crossed_intercept_estimator_not_legacy_run_or_decision_helpers",
+      "refit_all_fixed_and_variance_parameters": true,
+      "numerical_policy": "existing checked crossed Gaussian ML; fixed algorithm across specifications/draws, choose highest converged likelihood, never beta sign",
+      "optimizers": [
+        "lbfgs",
+        "powell"
+      ],
+      "maxiter": 500,
+      "independent_profile_check": true,
+      "profile_fixed_beta_tolerance_uv": 0.0001,
+      "profile_loglik_tolerance": 0.02
+    },
+    "formulas": {
+      "BASE": "EEG_response ~ surprisal_z + log_frequency_z + word_length_z + word_position_z",
+      "PREVIOUS_FIXATION": "EEG_response ~ surprisal_z + log_frequency_z + word_length_z + word_position_z + previous_fixation_duration_z",
+      "INCOMING_SACCADE": "EEG_response ~ surprisal_z + log_frequency_z + word_length_z + word_position_z + incoming_saccade_amplitude_z",
+      "CURRENT_FIXATION": "EEG_response ~ surprisal_z + log_frequency_z + word_length_z + word_position_z + current_fixation_duration_z",
+      "FULL": "EEG_response ~ surprisal_z + log_frequency_z + word_length_z + word_position_z + previous_fixation_duration_z + incoming_saccade_amplitude_z + current_fixation_duration_z"
+    },
+    "public_response": "scalp90_uv"
+  },
+  "comparisons": [
+    {
+      "base": "BASE",
+      "controlled": "PREVIOUS_FIXATION",
+      "identical_observations": true
+    },
+    {
+      "base": "BASE",
+      "controlled": "INCOMING_SACCADE",
+      "identical_observations": true
+    },
+    {
+      "base": "BASE",
+      "controlled": "CURRENT_FIXATION",
+      "identical_observations": true
+    },
+    {
+      "base": "BASE",
+      "controlled": "FULL",
+      "identical_observations": true
+    }
+  ],
+  "interpretation": {
+    "percentage_changes": false,
+    "equivalence_margin": null,
+    "stability_threshold": null,
+    "non_significance_implies_equivalence": false,
+    "isolated_N400_claim": false,
+    "wide_intervals_interpretation": "uncertain"
+  },
+  "inference": {
+    "primary_estimand": "surprisal_beta_and_its_uncertainty",
+    "beta_unit": "microvolt_per_legacy_development_surprisal_SD",
+    "confidence_level": 0.95,
+    "beta_ci": {
+      "method": "paired_participant_cluster_bootstrap",
+      "primary": true
+    },
+    "delta_formula": "beta_controlled - beta_base",
+    "delta_unit": "microvolt_per_legacy_development_surprisal_SD",
+    "delta_ci": {
+      "method": "paired_participant_cluster_bootstrap",
+      "cluster_column": "participant_id",
+      "paired_observations": true
+    },
+    "resampling_configuration": {
+      "method": "paired_participant_cluster_bootstrap",
+      "replications": 2000,
+      "seed": 20261101,
+      "bit_generator": "PCG64",
+      "participants_per_draw": 16,
+      "with_replacement": true,
+      "same_draw_for_all_models": true,
+      "fresh_participant_ID_for_each_cluster_copy": true,
+      "preserve_original_shared_sentence_IDs": true,
+      "refit_parameters": [
+        "fixed_effects",
+        "participant_intercept_variance",
+        "sentence_intercept_variance",
+        "residual_variance"
+      ],
+      "scaling": "fixed_primary_scales_in_every_refit",
+      "confidence_level": 0.95,
+      "interval": "percentile",
+      "quantiles": [
+        0.025,
+        0.975
+      ],
+      "quantile_interpolation": "linear",
+      "min_success_fraction": 0.95,
+      "min_success_replicates": 1900,
+      "failure_policy": "record_each_fit_and_reason_no_replacement_no_fabricated_values",
+      "validity_unit": "per_estimand_joint_success_of_its_required_models",
+      "on_insufficient_success": "halt_affected_interval_and_write_diagnostic_report",
+      "report": [
+        "planned_and_successful_counts",
+        "failed_fit_reasons",
+        "all_optimizer_warnings",
+        "exact_zero_variance_counts",
+        "boundary_variance_ratio_below_1e-8_counts",
+        "replicate_statuses"
+      ],
+      "boundary_flag_is_not_automatic_exclusion": true
+    },
+    "additional_Wald_CI": {
+      "method": "normal_asymptotic_Wald",
+      "confidence_level": 0.95,
+      "z_critical": 1.959963984540054,
+      "label": "additional_Wald_not_primary_bootstrap",
+      "derived_contrasts": "use_full_fixed_effect_covariance",
+      "invalid_covariance": "report_not_estimable_do_not_fabricate"
+    },
+    "delta_is_signed_absolute_unit_change_not_absolute_value": true,
+    "H2_contrasts": [
+      {
+        "id": "PREVIOUS_FIXATION_minus_INCOMING_SACCADE",
+        "formula": "delta_PREVIOUS_FIXATION - delta_INCOMING_SACCADE",
+        "equivalent": "beta_PREVIOUS_FIXATION - beta_INCOMING_SACCADE",
+        "required_models": [
+          "PREVIOUS_FIXATION",
+          "INCOMING_SACCADE"
+        ]
+      },
+      {
+        "id": "PREVIOUS_FIXATION_minus_CURRENT_FIXATION",
+        "formula": "delta_PREVIOUS_FIXATION - delta_CURRENT_FIXATION",
+        "equivalent": "beta_PREVIOUS_FIXATION - beta_CURRENT_FIXATION",
+        "required_models": [
+          "PREVIOUS_FIXATION",
+          "CURRENT_FIXATION"
+        ]
+      },
+      {
+        "id": "INCOMING_SACCADE_minus_CURRENT_FIXATION",
+        "formula": "delta_INCOMING_SACCADE - delta_CURRENT_FIXATION",
+        "equivalent": "beta_INCOMING_SACCADE - beta_CURRENT_FIXATION",
+        "required_models": [
+          "INCOMING_SACCADE",
+          "CURRENT_FIXATION"
+        ]
+      }
+    ],
+    "interval_coverage": "pointwise_95_not_simultaneous_familywise",
+    "H2_interpretation": "paired signed shifts, report uncertainty; no causal or point-ranking conclusion"
+  },
+  "cross_validation": {
+    "group_column": "participant_id",
+    "train_test_participants_disjoint": true,
+    "model_comparison": [
+      "BASE",
+      "PREVIOUS_FIXATION",
+      "INCOMING_SACCADE",
+      "CURRENT_FIXATION",
+      "FULL"
+    ],
+    "primary_comparison": [
+      "BASE",
+      "FULL"
+    ],
+    "scheme": "Leave-One-Participant-Out",
+    "fold_configuration": {
+      "folds": 16,
+      "train_participants": 15,
+      "test_participants": 1,
+      "order": "sorted_participant_IDs"
+    },
+    "scaling": {
+      "fit_population": "training_participants_only",
+      "columns": [
+        "surprisal",
+        "log_frequency",
+        "word_length",
+        "word_position",
+        "previous_fixation_duration",
+        "incoming_saccade_amplitude",
+        "current_fixation_duration"
+      ],
+      "ddof": 0,
+      "ocular_transform": "fixed_log1p_on_numeric_seconds_or_degrees",
+      "test_rows_or_text_used_for_learning": false,
+      "no_tuning_on_test": true,
+      "primary_development_scales_not_used_to_fit_CV_models": true
+    },
+    "prediction_type": {
+      "kind": "fixed_effects_only",
+      "heldout_participant_intercept": "unavailable_set_zero",
+      "all_sentence_random_intercepts": "zero_even_if_sentence_seen_in_training"
+    },
+    "metrics": {
+      "names": [
+        "RMSE",
+        "R2"
+      ],
+      "RMSE": "sqrt(sum((observed-predicted)^2)/n)",
+      "R2": "1-sum((observed-predicted)^2)/sum((observed-mean(observed))^2)",
+      "primary_aggregation": "pooled_all_out_of_fold_observations",
+      "save_per_participant": true,
+      "secondary_aggregation": "arithmetic_mean_of_16_participant_metrics",
+      "delta_RMSE": "RMSE_controlled - RMSE_BASE",
+      "delta_R2": "R2_controlled - R2_BASE",
+      "better_direction": {
+        "delta_RMSE": "negative",
+        "delta_R2": "positive"
+      },
+      "undefined_R2": "halt_affected_metric_and_report_no_zero_imputation",
+      "incomplete_OOF": "halt_affected_comparison_no_silent_fold_or_row_dropping"
+    },
+    "uncertainty": {
+      "method": "paired_participant_bootstrap_on_saved_OOF_predictions",
+      "replications": 2000,
+      "seed": 20261101,
+      "cluster_column": "participant_id",
+      "same_draw_for_compared_models": true,
+      "with_replacement": true,
+      "confidence_level": 0.95,
+      "interval": "percentile",
+      "quantiles": [
+        0.025,
+        0.975
+      ],
+      "quantile_interpolation": "linear",
+      "min_success_replicates": 1900,
+      "refit_CV_models": false,
+      "limitation": "conditional_on_fitted_CV_models_not_full_retraining_variability"
+    },
+    "coefficient_reporting": {
+      "unit": "microvolt_per_legacy_development_surprisal_SD",
+      "main_SD_bits": 6.11032164048621,
+      "conversion": "beta_train_SD * main_surprisal_SD / fold_train_surprisal_SD",
+      "conversion_is_reporting_only_not_fitting_or_prediction": true
+    },
+    "generalization": "new_participants_with_shared_materials_not_unseen_sentences"
+  },
+  "auxiliary": {
+    "long_from_seconds": 0.45,
+    "previous_word": [
+      "previous_word_surprisal",
+      "previous_word_log_frequency",
+      "previous_word_length"
+    ]
+  }
+}
