@@ -2,7 +2,7 @@
 
 The analysis plan was amended on 2 November 2026 after preliminary results had been reviewed and before the main H1–H3 fits. The amendment retained the EEG definition and replaced the earlier development/holdout comparison with an analysis of all 16 readers. It was not an initial preregistration.
 
-[plan.json](plan.json) is a public extract of the amended plan. It records the model terms, estimation settings, contrasts, uncertainty and prediction rules. Local paths and references to private scripts were removed. The bootstrap draws, fitted models and predictions are outside this release.
+[plan.json](plan.json) is a public extract of the amended plan. It records the model terms, estimation settings, contrasts, uncertainty and prediction rules. Local paths and references to private scripts were removed. The [main LMM stage](../lmm/README.md) uses these inputs for point estimates. Bootstrap draws and held-out predictions are outside this release.
 
 ## Run the input checks
 
@@ -23,7 +23,7 @@ The five main Gaussian mixed models share 27239 observations and crossed random 
 [main_scales.json](main_scales.json) preserves the original development means and population SDs for the lexical terms. One surprisal SD equals 6.11032164048621 bits. The eye movement terms use log1p followed by standardization over the fixed cohort. Durations enter in seconds and saccade amplitude in degrees. All SDs use ddof 0.
 
 - H1 reports the surprisal coefficient and the signed change from BASE in µV per SD. Paired 95% percentile intervals use 2000 participant bootstrap draws with seed 20261101 and at least 1900 joint successes per estimand. A small or uncertain change does not establish equivalence.
-- H2 compares the magnitudes of the three single-predictor changes pairwise on the same draws.
+- H2 compares signed changes in the surprisal coefficient pairwise using the same bootstrap draws. Absolute changes are ranked descriptively.
 - H3 holds out each participant once and predicts from fixed effects only. Each fold estimates its own scales from the 15 training participants. **Do not use the matrices returned here as CV inputs.**
 - The duration check adds a flag for current duration ≥ 0.45 s and its interaction with standardized surprisal to BASE. The previous-word comparison uses identical rows for both designs, excluding 826 sentence-initial words. Its extra terms use the archived development scales for rows with a previous word.
 

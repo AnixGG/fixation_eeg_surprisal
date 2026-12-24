@@ -17,3 +17,5 @@ The [EEG preprocessing and quality control stage](eeg/README.md) retains 27,239 
 The [fixation-level dataset](dataset/README.md) joins the retained EEG windows to physical eye movements and word predictors. Its 27239 observations cover 322 sentence IDs and 317 distinct texts. The preceding fixation and the preceding word are identified separately.
 
 The [v2.1 statistical protocol](protocol/README.md) defines the predictor scales and model comparisons. Its preflight reproduces the five main and three auxiliary design matrices without fitting models.
+
+The [five main mixed models](lmm/README.md) use the same 27239 fixations. The surprisal estimate was −0.02567 µV per SD in BASE and −0.01954 in FULL. These are point estimates. Participant bootstrap intervals and held-out predictions are still pending in this repository.
