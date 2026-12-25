@@ -82,6 +82,7 @@ def save_fit(out, name, data, response, fit, profile, fitted):
         vc=fit.vcomp,
         residual_variance=fit.scale,
         profile_beta=profile["beta"],
+        profile_lambda=profile["lambda"],
         profile_gradient=profile["gradient_normalized"],
         fitted=fitted,
         residuals=response - fitted,

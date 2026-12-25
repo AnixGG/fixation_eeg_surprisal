@@ -1,0 +1,4 @@
+model,signed_delta,absolute_point_delta,interpretation
+CURRENT_FIXATION,0.005645678096107137,0.005645678096107137,descriptive point magnitude only; inferential comparisons are frozen signed contrasts
+INCOMING_SACCADE,0.0015246512397691508,0.0015246512397691508,descriptive point magnitude only; inferential comparisons are frozen signed contrasts
+PREVIOUS_FIXATION,-0.0012737996038047449,0.0012737996038047449,descriptive point magnitude only; inferential comparisons are frozen signed contrasts

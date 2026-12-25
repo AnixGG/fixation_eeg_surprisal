@@ -1,0 +1,1126 @@
+{
+  "scheme": "LOPO",
+  "folds": [
+    {
+      "fold": "heldout_YAC",
+      "test_participant": "YAC",
+      "train_participants": [
+        "YAG",
+        "YAK",
+        "YDG",
+        "YDR",
+        "YFR",
+        "YFS",
+        "YHS",
+        "YIS",
+        "YLS",
+        "YMD",
+        "YRK",
+        "YRP",
+        "YSD",
+        "YSL",
+        "YTL"
+      ],
+      "train_n": 26794,
+      "test_n": 445,
+      "train_observation_ids_sha256": "4b38785c7c56dc12154d35b03d7768aa6393a9ea2aea142377ff79bc9453f9d0",
+      "test_observation_ids_sha256": "883bb66082e3e683fa5324385d43b35694c3f3e90dbd3f835322fbcd919d82d2",
+      "scales": {
+        "surprisal": {
+          "mean": 8.092757577994318,
+          "sd": 6.111946383706448,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.086320444875718,
+          "sd": 1.4447136616320047,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.772971560797194,
+          "sd": 2.7391918205331383,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.340038814659998,
+          "sd": 8.95142295491637,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.2025442422673962,
+          "sd": 0.09072557373397543,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.4779264744433718,
+          "sd": 0.5725325314920997,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.20494301054785252,
+          "sd": 0.08118175153923833,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.9997341692616006
+    },
+    {
+      "fold": "heldout_YAG",
+      "test_participant": "YAG",
+      "train_participants": [
+        "YAC",
+        "YAK",
+        "YDG",
+        "YDR",
+        "YFR",
+        "YFS",
+        "YHS",
+        "YIS",
+        "YLS",
+        "YMD",
+        "YRK",
+        "YRP",
+        "YSD",
+        "YSL",
+        "YTL"
+      ],
+      "train_n": 26716,
+      "test_n": 523,
+      "train_observation_ids_sha256": "e416e8fdcdea18fdc3d42e6e39a8126369e8967e7838f0e4f9ffc201a56d6f37",
+      "test_observation_ids_sha256": "01f5be4fef348a124f7a7a484656939d9adc62ba6f5f63610f3652998e3134f4",
+      "scales": {
+        "surprisal": {
+          "mean": 8.137526681491252,
+          "sd": 6.139244260621735,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.077123446623745,
+          "sd": 1.4453963041332765,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.785521784698308,
+          "sd": 2.742853621396609,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.300119778409941,
+          "sd": 8.926685717974935,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.20372755554051714,
+          "sd": 0.09157610924803275,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.4792963387498717,
+          "sd": 0.5713023285742668,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.20544027320473826,
+          "sd": 0.08191115594484921,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.9952888956836202
+    },
+    {
+      "fold": "heldout_YAK",
+      "test_participant": "YAK",
+      "train_participants": [
+        "YAC",
+        "YAG",
+        "YDG",
+        "YDR",
+        "YFR",
+        "YFS",
+        "YHS",
+        "YIS",
+        "YLS",
+        "YMD",
+        "YRK",
+        "YRP",
+        "YSD",
+        "YSL",
+        "YTL"
+      ],
+      "train_n": 25966,
+      "test_n": 1273,
+      "train_observation_ids_sha256": "cfae84f0282c9564ce36a275753bd1924ec2fd1b8780f673332ed8bdfc1892c7",
+      "test_observation_ids_sha256": "2536cc1f3ae48e7f7efd73f7f87b3fea07004eac47cd9015e96cb664a7ad5af9",
+      "scales": {
+        "surprisal": {
+          "mean": 8.116555124410564,
+          "sd": 6.140034095814101,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.083997150119387,
+          "sd": 1.4453499932847529,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.769544789339906,
+          "sd": 2.7395263921427984,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.319148116768082,
+          "sd": 8.979085602788416,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.20186507187099226,
+          "sd": 0.09115406642864975,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.4726524655543303,
+          "sd": 0.5673432165480039,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.20379649083695242,
+          "sd": 0.08019801537785702,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.9951608647665089
+    },
+    {
+      "fold": "heldout_YDG",
+      "test_participant": "YDG",
+      "train_participants": [
+        "YAC",
+        "YAG",
+        "YAK",
+        "YDR",
+        "YFR",
+        "YFS",
+        "YHS",
+        "YIS",
+        "YLS",
+        "YMD",
+        "YRK",
+        "YRP",
+        "YSD",
+        "YSL",
+        "YTL"
+      ],
+      "train_n": 25122,
+      "test_n": 2117,
+      "train_observation_ids_sha256": "87be3c823251eb3861a3211461d2dec12c5f67d76a72f9333fd3058cd2e35134",
+      "test_observation_ids_sha256": "72e94006b42b52f8ca65ffc7dfdd376e0a4dac848cbd76f33ef453970c53ace1",
+      "scales": {
+        "surprisal": {
+          "mean": 8.096591396522955,
+          "sd": 6.139469823541927,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.089953029217419,
+          "sd": 1.4482732079249372,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.760608231828676,
+          "sd": 2.7407289780336295,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.420189475360242,
+          "sd": 8.988817544736536,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.20376327384834783,
+          "sd": 0.09297973696229152,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.4620235432575388,
+          "sd": 0.5743073570863169,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.20634899666492626,
+          "sd": 0.08354818864399782,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.9952523289643109
+    },
+    {
+      "fold": "heldout_YDR",
+      "test_participant": "YDR",
+      "train_participants": [
+        "YAC",
+        "YAG",
+        "YAK",
+        "YDG",
+        "YFR",
+        "YFS",
+        "YHS",
+        "YIS",
+        "YLS",
+        "YMD",
+        "YRK",
+        "YRP",
+        "YSD",
+        "YSL",
+        "YTL"
+      ],
+      "train_n": 25906,
+      "test_n": 1333,
+      "train_observation_ids_sha256": "e91046871bf7936c17d2946a495a7382caae7724fb77d8e77eec14151ccb2844",
+      "test_observation_ids_sha256": "13d9703560398fc4d26aeb0945767c827eeb3bab0b8859562ccd30cb82a75e06",
+      "scales": {
+        "surprisal": {
+          "mean": 8.087935192021432,
+          "sd": 6.114165717401278,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.086561028333205,
+          "sd": 1.4442499753424616,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.761947039295916,
+          "sd": 2.731174040912858,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.32876553694125,
+          "sd": 8.955436012092017,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.20370981780807546,
+          "sd": 0.09234708114441892,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.4631245304520497,
+          "sd": 0.56816699103661,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.20631230233068854,
+          "sd": 0.08281980752494683,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.9993712834926721
+    },
+    {
+      "fold": "heldout_YFR",
+      "test_participant": "YFR",
+      "train_participants": [
+        "YAC",
+        "YAG",
+        "YAK",
+        "YDG",
+        "YDR",
+        "YFS",
+        "YHS",
+        "YIS",
+        "YLS",
+        "YMD",
+        "YRK",
+        "YRP",
+        "YSD",
+        "YSL",
+        "YTL"
+      ],
+      "train_n": 26408,
+      "test_n": 831,
+      "train_observation_ids_sha256": "1de5c706fa5fc7b15d2ef93bf0204cd2c8260cd6c7bcfef6a723c09aed7b740b",
+      "test_observation_ids_sha256": "0d967a5a05c65960cd993304bc969efbc794d82b1b822b06851d7a0f5ab015b3",
+      "scales": {
+        "surprisal": {
+          "mean": 8.117820967202046,
+          "sd": 6.128214400771922,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.078450090881552,
+          "sd": 1.4412188440240543,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.78472432596183,
+          "sd": 2.7322667602630974,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.26162526507119,
+          "sd": 8.893219063628116,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.20343968107762847,
+          "sd": 0.09170880659696502,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.4778018756600306,
+          "sd": 0.5708822530770015,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.20552280011729895,
+          "sd": 0.08211715210001522,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.9970802652917204
+    },
+    {
+      "fold": "heldout_YFS",
+      "test_participant": "YFS",
+      "train_participants": [
+        "YAC",
+        "YAG",
+        "YAK",
+        "YDG",
+        "YDR",
+        "YFR",
+        "YHS",
+        "YIS",
+        "YLS",
+        "YMD",
+        "YRK",
+        "YRP",
+        "YSD",
+        "YSL",
+        "YTL"
+      ],
+      "train_n": 27043,
+      "test_n": 196,
+      "train_observation_ids_sha256": "4aadae143e6d018d9885e675788281c13c4223cf97e3a85790d8e1a838c449af",
+      "test_observation_ids_sha256": "104d2d923d22cb49ba66a1d1e574ae910bcdbe06483c4d18f1a6eb22f21faa69",
+      "scales": {
+        "surprisal": {
+          "mean": 8.109007296006236,
+          "sd": 6.132262619924091,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.082798136301445,
+          "sd": 1.4445075500277842,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.776615020522871,
+          "sd": 2.7361882253371324,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.320563546943756,
+          "sd": 8.946872067232926,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.20315386298516463,
+          "sd": 0.0915688928156708,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.4757124091084033,
+          "sd": 0.5711391306697687,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.20537808786234427,
+          "sd": 0.08187395435121701,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.9964220417816756
+    },
+    {
+      "fold": "heldout_YHS",
+      "test_participant": "YHS",
+      "train_participants": [
+        "YAC",
+        "YAG",
+        "YAK",
+        "YDG",
+        "YDR",
+        "YFR",
+        "YFS",
+        "YIS",
+        "YLS",
+        "YMD",
+        "YRK",
+        "YRP",
+        "YSD",
+        "YSL",
+        "YTL"
+      ],
+      "train_n": 25056,
+      "test_n": 2183,
+      "train_observation_ids_sha256": "f407708aaa7a441eb02a67b1c696d985906f66189f487a0c4e1aeac974abeeee",
+      "test_observation_ids_sha256": "b5927f4c25f2f75f2e79cea9dc1c9873d41857bdca674bdcafcc6a4621516c4c",
+      "scales": {
+        "surprisal": {
+          "mean": 8.088675143087231,
+          "sd": 6.1144428593545594,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.090986989144317,
+          "sd": 1.4407088663246035,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.75087803320562,
+          "sd": 2.726087406819457,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.29066890166028,
+          "sd": 8.944673623916879,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.20332527597986688,
+          "sd": 0.09267498267741478,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.4544028953209929,
+          "sd": 0.5705039726955828,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.20625856304671678,
+          "sd": 0.0834517305702412,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.9993259861997001
+    },
+    {
+      "fold": "heldout_YIS",
+      "test_participant": "YIS",
+      "train_participants": [
+        "YAC",
+        "YAG",
+        "YAK",
+        "YDG",
+        "YDR",
+        "YFR",
+        "YFS",
+        "YHS",
+        "YLS",
+        "YMD",
+        "YRK",
+        "YRP",
+        "YSD",
+        "YSL",
+        "YTL"
+      ],
+      "train_n": 23546,
+      "test_n": 3693,
+      "train_observation_ids_sha256": "3d53f1142498d49f3195d97db4070363714617d471558b1cdb888c865cd1330a",
+      "test_observation_ids_sha256": "03b8966aec9659c89722094df4e2ba02326815b9635d54cc75296aaac1e53429",
+      "scales": {
+        "surprisal": {
+          "mean": 8.05673489430249,
+          "sd": 6.138105326513398,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.112740168181432,
+          "sd": 1.460632893655199,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.735581415102353,
+          "sd": 2.7578427265360186,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.3209462329058,
+          "sd": 8.974248977434948,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.20290739402587532,
+          "sd": 0.08820902821249461,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.4875278488359505,
+          "sd": 0.5748747041239485,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.2051699657578747,
+          "sd": 0.0789846763772122,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.9954735729432375
+    },
+    {
+      "fold": "heldout_YLS",
+      "test_participant": "YLS",
+      "train_participants": [
+        "YAC",
+        "YAG",
+        "YAK",
+        "YDG",
+        "YDR",
+        "YFR",
+        "YFS",
+        "YHS",
+        "YIS",
+        "YMD",
+        "YRK",
+        "YRP",
+        "YSD",
+        "YSL",
+        "YTL"
+      ],
+      "train_n": 26540,
+      "test_n": 699,
+      "train_observation_ids_sha256": "c8a13cc2119647555dd7617fb900e5915c69668159f5c4dc1a2283a14e31462e",
+      "test_observation_ids_sha256": "8dd65369310b9c109c016197c52821f696eacf1f0a5c3bef0c5012c4857354e0",
+      "scales": {
+        "surprisal": {
+          "mean": 8.11619217537367,
+          "sd": 6.138878271006788,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.080614544084401,
+          "sd": 1.4447811399849255,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.774792765636775,
+          "sd": 2.741163348268742,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.329804069329315,
+          "sd": 8.939641496711134,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.20257153099588676,
+          "sd": 0.09138963262418037,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.4788478716654718,
+          "sd": 0.5707037796155557,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.20473886913089967,
+          "sd": 0.08166659807998186,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.995348233136427
+    },
+    {
+      "fold": "heldout_YMD",
+      "test_participant": "YMD",
+      "train_participants": [
+        "YAC",
+        "YAG",
+        "YAK",
+        "YDG",
+        "YDR",
+        "YFR",
+        "YFS",
+        "YHS",
+        "YIS",
+        "YLS",
+        "YRK",
+        "YRP",
+        "YSD",
+        "YSL",
+        "YTL"
+      ],
+      "train_n": 26412,
+      "test_n": 827,
+      "train_observation_ids_sha256": "54f5f9ee78f2b653afbbec56c8a799b327ab8f138c191f88b486402bfebd6d90",
+      "test_observation_ids_sha256": "47447b6c61541175bd5b1c34e508fefb0bf8d734679410210b3d5212bbb01ba7",
+      "scales": {
+        "surprisal": {
+          "mean": 8.10196337937238,
+          "sd": 6.119879428305907,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.079042480690596,
+          "sd": 1.4414454354472896,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.785817052854763,
+          "sd": 2.739838571356387,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.35351355444495,
+          "sd": 8.955499901872216,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.20360291987896892,
+          "sd": 0.091865818546285,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.479827350740092,
+          "sd": 0.57312180842975,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.2061021140757187,
+          "sd": 0.082236037791883,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.9984382391954504
+    },
+    {
+      "fold": "heldout_YRK",
+      "test_participant": "YRK",
+      "train_participants": [
+        "YAC",
+        "YAG",
+        "YAK",
+        "YDG",
+        "YDR",
+        "YFR",
+        "YFS",
+        "YHS",
+        "YIS",
+        "YLS",
+        "YMD",
+        "YRP",
+        "YSD",
+        "YSL",
+        "YTL"
+      ],
+      "train_n": 23997,
+      "test_n": 3242,
+      "train_observation_ids_sha256": "026fa3010041977278667084c0241a4e32d2b14fa6273c7cac23cda68c4fd32f",
+      "test_observation_ids_sha256": "f7f95538eb7e255b5b24dfdaf16ed3fa3411f0e2b8504dc3944818d914342e40",
+      "scales": {
+        "surprisal": {
+          "mean": 8.132258946690287,
+          "sd": 6.148087029772084,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.070524232195692,
+          "sd": 1.4436678134677472,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.799058215610285,
+          "sd": 2.74022189767406,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.352585739884152,
+          "sd": 8.914179154173466,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.20454079472324302,
+          "sd": 0.09132201248375557,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.4869663699841742,
+          "sd": 0.5754641063091606,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.20591769944248903,
+          "sd": 0.08183981074147284,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.9938573756189535
+    },
+    {
+      "fold": "heldout_YRP",
+      "test_participant": "YRP",
+      "train_participants": [
+        "YAC",
+        "YAG",
+        "YAK",
+        "YDG",
+        "YDR",
+        "YFR",
+        "YFS",
+        "YHS",
+        "YIS",
+        "YLS",
+        "YMD",
+        "YRK",
+        "YSD",
+        "YSL",
+        "YTL"
+      ],
+      "train_n": 26688,
+      "test_n": 551,
+      "train_observation_ids_sha256": "0a4854b1b45ced5be2132f2751af065cdd1f545c3207f2df8b31dec925a78859",
+      "test_observation_ids_sha256": "65fe08142d1ebf609b0133a361beb92e6a01d68eb969f43d61afd212d0b4edfd",
+      "scales": {
+        "surprisal": {
+          "mean": 8.1168511954457,
+          "sd": 6.131632819296697,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.080317371103118,
+          "sd": 1.4437625653717678,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.782374100719425,
+          "sd": 2.738722439141609,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.324602817745804,
+          "sd": 8.922143940506897,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.20224643510906268,
+          "sd": 0.09129203416718205,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.479682543110875,
+          "sd": 0.5733053838576094,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.20441048211357488,
+          "sd": 0.08104739465148518,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.9965243876405288
+    },
+    {
+      "fold": "heldout_YSD",
+      "test_participant": "YSD",
+      "train_participants": [
+        "YAC",
+        "YAG",
+        "YAK",
+        "YDG",
+        "YDR",
+        "YFR",
+        "YFS",
+        "YHS",
+        "YIS",
+        "YLS",
+        "YMD",
+        "YRK",
+        "YRP",
+        "YSL",
+        "YTL"
+      ],
+      "train_n": 23538,
+      "test_n": 3701,
+      "train_observation_ids_sha256": "b9045d49e589ab6637a9800ecbc19deb8af7c5fa1a8089ee00fd2a219d12b533",
+      "test_observation_ids_sha256": "aae928ecb8859f8121a5ce77a4efed07b8420b9ff8415f58fcf38aaa4a0c283c",
+      "scales": {
+        "surprisal": {
+          "mean": 8.095020814996904,
+          "sd": 6.124494169611287,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.093663862690118,
+          "sd": 1.449429479653098,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.758730563344379,
+          "sd": 2.746651000484982,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.304783753929815,
+          "sd": 8.94577627341818,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.20389398303876016,
+          "sd": 0.09298981916753905,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.4843437156275943,
+          "sd": 0.5736317439962986,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.20640861352369258,
+          "sd": 0.08280998367290342,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.9976859265871459
+    },
+    {
+      "fold": "heldout_YSL",
+      "test_participant": "YSL",
+      "train_participants": [
+        "YAC",
+        "YAG",
+        "YAK",
+        "YDG",
+        "YDR",
+        "YFR",
+        "YFS",
+        "YHS",
+        "YIS",
+        "YLS",
+        "YMD",
+        "YRK",
+        "YRP",
+        "YSD",
+        "YTL"
+      ],
+      "train_n": 23075,
+      "test_n": 4164,
+      "train_observation_ids_sha256": "735ebd6daf7c6ae23e837c477d656ae9eac1823e4052d70d01cf57bda830a820",
+      "test_observation_ids_sha256": "ef6664c0887b8ac316e9afeceb1d093fa6b870534a38a599dcf9891c76226ed1",
+      "scales": {
+        "surprisal": {
+          "mean": 8.217013595513924,
+          "sd": 6.184172983697339,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.0360758396533045,
+          "sd": 1.4352036524627774,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.8563813651137595,
+          "sd": 2.7346502395310357,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.41919826652221,
+          "sd": 8.987281479567468,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.2006314002707353,
+          "sd": 0.09144545339301385,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.5057389750661951,
+          "sd": 0.5652671307712551,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.20248552602477876,
+          "sd": 0.08099688898854897,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.9880580081757391
+    },
+    {
+      "fold": "heldout_YTL",
+      "test_participant": "YTL",
+      "train_participants": [
+        "YAC",
+        "YAG",
+        "YAK",
+        "YDG",
+        "YDR",
+        "YFR",
+        "YFS",
+        "YHS",
+        "YIS",
+        "YLS",
+        "YMD",
+        "YRK",
+        "YRP",
+        "YSD",
+        "YSL"
+      ],
+      "train_n": 25778,
+      "test_n": 1461,
+      "train_observation_ids_sha256": "3633d2f39db9e4d5065ca6fb441b57f8776aac4e92fdd2f7f0394ffb1ab2b2af",
+      "test_observation_ids_sha256": "ba78a8306a63bfe0570e23c5c1092d41e2dc293d8bd49d5bd0ed50b9dd78d967",
+      "scales": {
+        "surprisal": {
+          "mean": 8.139534339326257,
+          "sd": 6.122236414151992,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "log_frequency": {
+          "mean": 5.07778493288851,
+          "sd": 1.44203862717617,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_length": {
+          "mean": 5.784855302971526,
+          "sd": 2.734230897625791,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "word_position": {
+          "mean": 12.216735200558617,
+          "sd": 8.876433182430176,
+          "ddof": 0,
+          "transform": "identity"
+        },
+        "previous_fixation_duration": {
+          "mean": 0.20168544539117061,
+          "sd": 0.09098007833534784,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "incoming_saccade_amplitude": {
+          "mean": 1.4773722993836707,
+          "sd": 0.5680252734746899,
+          "ddof": 0,
+          "transform": "log1p"
+        },
+        "current_fixation_duration": {
+          "mean": 0.20328563650218415,
+          "sd": 0.08062204219769996,
+          "ddof": 0,
+          "transform": "log1p"
+        }
+      },
+      "surprisal_beta_to_main_unit_multiplier": 0.9980538527329261
+    }
+  ],
+  "main_surprisal_SD_bits": 6.11032164048621
+}

@@ -52,6 +52,7 @@ def verify(out):
         elif not np.array_equal(ids, base_ids):
             raise ValueError(f"{info.model}: observation order differs from BASE")
     print(f"Verified {len(diagnostics)} models and {len(coefficients)} fixed coefficients.")
+    return coefficients, diagnostics
 
 
 def main():

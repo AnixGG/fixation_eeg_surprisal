@@ -9,6 +9,9 @@
     "protocol/main_scales.json": "b85b9f4f03d4d16974afadfb7503f2b010705a2b56b250cff13d23299ea79745",
     "protocol/design_preflight.json": "87adbeeef1a335a122612bd5e251b8a4478f503e33e3a22bafb0586e917a6a04",
     "dataset/summary.json": "06f4195cae283b78fdafa92b349962187621b1abc4143eeabda21f24fce1b785",
-    "eeg/processing.json": "8925a7381833686731907079496614c1f806dddddb403f5dfbe6b99a2dfae9f8"
+    "eeg/processing.json": "8925a7381833686731907079496614c1f806dddddb403f5dfbe6b99a2dfae9f8",
+    "protocol/bootstrap_draw_plan.json": "f01c29e17961a453e1e71ab6583aa7bdeae1b0a6e13d1d649085fcab8b419145",
+    "protocol/cv_plan.json": "5dbe55dd171a6fe700f4520c44d575a57a258bc44cd14ec6e77474de6558c2ef",
+    "protocol/cv_participant_folds.csv": "f253b9b90bfd8b5c8f2d9807903e3d7650c3e0af4e30e5dd2e20dba1fffb1f0c"
   }
 }

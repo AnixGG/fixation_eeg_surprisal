@@ -1,0 +1,4 @@
+section,estimand,estimate,unit,confidence_level,method,CI95_low,CI95_high,successful,requested,status
+H2,PREVIOUS_FIXATION_minus_INCOMING_SACCADE,-0.0027984508435738957,microvolt_per_fixed_surprisal_SD,0.95,percentile_linear_quantile,-0.0050707087025837864,0.0007403466962536266,2000,2000,COMPLETED
+H2,PREVIOUS_FIXATION_minus_CURRENT_FIXATION,-0.006919477699911882,microvolt_per_fixed_surprisal_SD,0.95,percentile_linear_quantile,-0.01594864550086744,-0.0008346635145715606,2000,2000,COMPLETED
+H2,INCOMING_SACCADE_minus_CURRENT_FIXATION,-0.0041210268563379865,microvolt_per_fixed_surprisal_SD,0.95,percentile_linear_quantile,-0.013487821392139911,0.0006623719127355635,2000,2000,COMPLETED
