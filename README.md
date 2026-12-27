@@ -21,3 +21,5 @@ The [v2.1 statistical protocol](protocol/README.md) defines the predictor scales
 The [five main mixed models](lmm/README.md) use the same 27239 fixations. Adding all three eye movement predictors shifted the surprisal estimate by +0.00613 µV per SD (paired 95% interval −0.00153 to +0.01560). The [H1 intervals](lmm/H1.csv) leave the direction of the association uncertain. In [H2](lmm/H2.csv), only the signed difference between the shifts for previous and current fixation duration had a pointwise 95% interval that excluded zero.
 
 In [leave-one-reader-out prediction](lmm/README.md#h3-do-eye-movement-predictors-improve-prediction-for-a-new-reader), adding all three eye movement predictors lowered pooled RMSE by 0.00121 µV. The paired 95% interval for FULL minus BASE ran from −0.00493 to +0.00239 µV. The data leave a predictive gain for new readers uncertain. Most test sentences also occurred in training.
+
+A [supplementary ablation](ablation/README.md) tested the contribution of GPT-2 surprisal itself. In FULL, adding surprisal changed pooled RMSE by +0.000145 µV (paired 95% interval −0.000046 to +0.000406). Neither FULL nor BASE showed a clear predictive gain.

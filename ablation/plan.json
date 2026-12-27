@@ -1,0 +1,64 @@
+{
+  "fixed_at_utc": "2026-12-21T15:30:32.780229+00:00",
+  "purpose": "late supplementary component ablation, adjacent to H3 in the report",
+  "expected_n": 27239,
+  "participants": 16,
+  "response": "scalp90_HP0.1",
+  "models": {
+    "FULL": [
+      "surprisal",
+      "log_frequency",
+      "word_length",
+      "word_position",
+      "previous_fixation_duration",
+      "incoming_saccade_amplitude",
+      "current_fixation_duration"
+    ],
+    "FULL_NO_SURPRISAL": [
+      "log_frequency",
+      "word_length",
+      "word_position",
+      "previous_fixation_duration",
+      "incoming_saccade_amplitude",
+      "current_fixation_duration"
+    ],
+    "BASE": [
+      "surprisal",
+      "log_frequency",
+      "word_length",
+      "word_position"
+    ],
+    "BASE_NO_SURPRISAL": [
+      "log_frequency",
+      "word_length",
+      "word_position"
+    ]
+  },
+  "comparisons": [
+    {
+      "role": "primary",
+      "with": "FULL",
+      "without": "FULL_NO_SURPRISAL"
+    },
+    {
+      "role": "secondary",
+      "with": "BASE",
+      "without": "BASE_NO_SURPRISAL"
+    }
+  ],
+  "delta": "with_surprisal_minus_without_surprisal",
+  "primary_metrics": [
+    "pooled_OOF/RMSE",
+    "pooled_OOF/R2"
+  ],
+  "secondary_metrics": [
+    "equal_participant_macro/RMSE",
+    "equal_participant_macro/R2"
+  ],
+  "cv": "frozen LOPO, train-only scales, fixed-only prediction",
+  "estimation": "same archived checked_fit ML engine; reuse original with-S predictions after direct verification",
+  "bootstrap": "2000 frozen participant draws; paired OOF percentile 95% CI; conditional on trained folds; >=1900 successful",
+  "failure": "no dropped folds or model substitution",
+  "markdown_sha256": "3a243b9128efab9852a905f21b6293b5fc48390fb727efcab6b6b77ab021ed5c",
+  "source_protocol_sha256": "50da98e3dac17f566c5a842ac2f2aabbc5a49f620d0c5f025af6d9707398c5b6"
+}
