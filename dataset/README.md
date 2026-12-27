@@ -1,30 +1,37 @@
-# Fixation-level dataset
+# One row per retained fixation
 
-One row represents the first saved fixation on a word that passed EEG quality control during normal reading. The retained cohort defines the rows. Joining the tables does not remove any observations.
+The table links [EEG](../eeg/README.md), [eye movements](../audit/alignment/README.md) and [word predictors](../language/README.md). Each row describes the first saved fixation on a word during normal reading, provided it passed the EEG checks. All 27239 observations from [16 readers](participants.csv) matched one physical event and one word. We kept the original 322 sentence IDs, which cover 317 distinct texts.
 
-## Reproduce
+## Reading a row
 
-Run these commands from the repository root after [alignment](../audit/alignment/README.md), [EEG preprocessing](../eeg/README.md) and [word scoring](../language/README.md). Use the versions in the root requirements file.
+The previous fixation is the most recent fixation in time, wherever it landed. We find it in the full sequence of eye movements. The previous word is the one immediately before the current word in the sentence, even if the reader skipped it.
+
+The first [example row](example_rows.csv) has a previous fixation but no previous word. That happens at the start of a sentence. We have previous word predictors for 26413 rows. The other 826 are sentence beginnings.
+
+- The MATLAB fixation ID identifies the observation. The NEMAR ID locates the event. We also check reader, run, sentence and word IDs. The word lookup uses reader, sentence and word position.
+- `scalp90_uv` is mean EEG amplitude in µV from 250 ms up to 450 ms after onset, excluding the endpoint.
+- Times and durations are in seconds. A fixation lasting exactly 450 ms counts as long. Incoming saccade amplitude is in degrees.
+- Surprisal is in bits and frequency uses the Zipf scale. Length includes punctuation. Positions start at 1.
+
+## Build and check the table
+
+After the three stages above, run these commands from the repository root.
 
 ```sh
 python dataset/build_dataset.py
 python dataset/verify_dataset.py
 ```
 
-The builder reads `eeg/generated/cohort.csv`, `audit/alignment/full_generated/matched_fixations.csv` and `language/generated/word_predictors.csv`. Use `--cohort`, `--matches` and `--words` for alternative file locations. Both commands accept `--out`. The builder requires a new directory and writes `analysis_dataset.csv` there. The default directory is `dataset/generated/` and is ignored by Git.
+The builder reads three files. The options in parentheses let you supply other paths.
 
-## Row definitions
+- `eeg/generated/cohort.csv` (`--cohort`)
+- `audit/alignment/full_generated/matched_fixations.csv` (`--matches`)
+- `language/generated/word_predictors.csv` (`--words`)
 
-- The EEG observation ID is the MATLAB fixation ID. The event join also checks participant, run, sentence and word IDs. The NEMAR fixation ID points to the physical event. The word join uses participant, sentence and word IDs.
-- `scalp90_uv` is mean fixation-related EEG in µV over the ROI from 250 ms up to but excluding 450 ms. Neighbouring responses can overlap this window.
-- Onsets, durations and the interval to the next physical fixation are in seconds. Incoming saccade amplitude is in degrees. The long fixation flag includes durations of exactly 450 ms.
-- Surprisal is in bits. Log frequency uses the Zipf scale. Word length includes attached punctuation. Word position starts at 1.
-- The previous fixation comes from the full physical event stream. The previous word comes from position `word_id - 1` in the same sentence and participant's full word catalogue, even if the reader skipped it. For example, the first row in [the sample](example_rows.csv) has a previous fixation but no previous word.
+The default output is `dataset/generated/analysis_dataset.csv`. For another run, pass a new directory to both commands with `--out`. The verifier compares the table with the [reference checksums](summary.json).
 
-## Checks
+## Comparison with the original table
 
-All 27239 observations from 16 participants joined to unique physical events and word rows. The 322 sentence IDs cover 317 distinct texts. We keep the original IDs. Previous word predictors are available for 26413 rows. The other 826 rows are sentence-initial. See [participant counts](participants.csv) and [reference checksums](summary.json).
+We matched rows by observation ID. All shared numeric values agreed exactly after parsing the CSV, including `scalp90_uv`, originally called `scalp90_HP0.1`. This table adds the NEMAR event ID and next fixation onset. It leaves out the old sample split and alternative EEG measures.
 
-The join follows the original dataset and cohort preparation scripts. We compared the public table with the archived analysis cohort by observation ID, mapping `scalp90_uv` to `scalp90_HP0.1`. All shared numeric values matched exactly after CSV parsing. The public table adds the NEMAR event ID and next fixation onset. It omits historical splits and alternative EEG measures.
-
-The only differences in shared fields were seven text cells in sentence 140. The archived CSV has blanks where the catalogue contains the English word `None` (four current and three previous words). This release keeps the literal word. In pandas, read the CSV with `keep_default_na=False, na_values=[""]` to preserve it.
+Seven text cells differed in sentence 140. The original CSV had blanks where the catalogue contained the English word `None`, four times as the current word and three as the previous word. We kept the word. To preserve it in pandas, use `keep_default_na=False, na_values=[""]` when reading the CSV.

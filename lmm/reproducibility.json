@@ -1,0 +1,48 @@
+{
+  "status": "PASS",
+  "absolute_numerical_tolerance": 1e-08,
+  "identical_inputs_and_designs": true,
+  "point_and_cv_fits": {
+    "files": 88,
+    "max_abs_error": 0,
+    "max_abs_by_field": {
+      "beta": 0,
+      "SE": 0,
+      "covariance": 0,
+      "vc": 0,
+      "residual_variance": 0,
+      "profile_beta": 0,
+      "profile_lambda": 0,
+      "profile_gradient": 0,
+      "fitted": 0,
+      "residuals": 0,
+      "lambda": 0
+    }
+  },
+  "bootstrap": {
+    "fits": 16000,
+    "max_abs_error": 0,
+    "max_abs_by_field": {
+      "beta_vector": 0,
+      "variance_ratios": 0,
+      "gradient": 0,
+      "participant_variance": 0.0,
+      "sentence_variance": 0.0,
+      "residual_variance": 0.0,
+      "loglik": 0.0
+    }
+  },
+  "held_out": {
+    "predictions": 136195,
+    "max_abs_error": 0.0
+  },
+  "max_abs_error_by_table": {
+    "H1.csv": 0.0,
+    "H2.csv": 0.0,
+    "auxiliary_contrasts.csv": 0.0,
+    "H3_metrics.csv": 0.0,
+    "H3_per_participant.csv": 0.0,
+    "H3_differences.csv": 0.0,
+    "H3_bootstrap_metrics.csv": 0.0
+  }
+}

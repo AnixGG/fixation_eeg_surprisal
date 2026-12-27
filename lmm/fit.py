@@ -1,4 +1,4 @@
-"""Fit the five main v2.1 models on the same first fixations."""
+"""Fit the five main models on the same first fixations."""
 
 import argparse
 import hashlib
@@ -98,23 +98,15 @@ def save_tables(out, estimates, checks, attempts):
     (out / "attempts.json").write_text(content + "\n")
 
 
-def run(path, out):
-    if out.exists():
-        raise FileExistsError(f"Choose a new output directory: {out}")
-    designs = load_for_analysis(path)
-    models = read_json("plan.json")["models"]
-    check_inputs(designs, models)
-    out.mkdir(parents=True, exist_ok=False)
-
+def fit_models(designs, models, columns, out):
     estimates = []
     checks = []
     attempts = {}
     failed = []
-    for name, predictors in models["specifications"].items():
+    for name, terms in columns.items():
         data, matrix = designs[name]
         matrix = np.ascontiguousarray(matrix)
         response = data[models["public_response"]].to_numpy(dtype=float)
-        terms = [f"{term}_z" for term in predictors]
         formula = models["formulas"][name]
         attempts[name] = []
         messages = []
@@ -144,6 +136,19 @@ def run(path, out):
     save_tables(out, estimates, checks, attempts)
     if failed:
         raise RuntimeError(f"See {out}/model_diagnostics.csv for blocked models: {failed}")
+
+
+def run(path, out):
+    if out.exists():
+        raise FileExistsError(f"Choose a new output directory: {out}")
+    designs = load_for_analysis(path)
+    models = read_json("plan.json")["models"]
+    check_inputs(designs, models)
+    out.mkdir(parents=True, exist_ok=False)
+    columns = {}
+    for name, predictors in models["specifications"].items():
+        columns[name] = [f"{term}_z" for term in predictors]
+    fit_models(designs, models, columns, out)
 
 
 def main():

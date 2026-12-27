@@ -1,4 +1,4 @@
-"""Compare a fresh run with the five archived v2.1 point fits."""
+"""Compare a fresh run with the five archived point fits."""
 
 import argparse
 import hashlib

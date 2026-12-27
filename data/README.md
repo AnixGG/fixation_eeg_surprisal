@@ -1,25 +1,51 @@
-# Data acquisition
+# Getting the data
 
-The benchmark splits and NEMAR release have different coverage. In particular, a download from OSF project d7frw alone provides the benchmark test set. The benchmark authors name separate OSF projects for the training files. [Authors’ download script](https://github.com/norahollenstein/zuco-benchmark/blob/main/get_data.sh)
+The [benchmark authors](https://github.com/norahollenstein/zuco-benchmark/blob/main/get_data.sh) distribute ZuCo 2.0 across several OSF projects. We use two exports of the same recordings.
 
-| Export | Source | Contents and integrity check |
-| --- | --- | --- |
-| MATLAB train | [NR](https://osf.io/2abup/) and [TSR](https://osf.io/6etg8/), OSF Storage, Features folder | 16 participants, one file per task and participant. The SHA-256 values in train_files.json identify the local files audited here. |
-| MATLAB test | [OSF d7frw](https://osf.io/d7frw/), Dropbox provider | 10 X participants, 37.32 GB. zuco_test_manifest.json preserves the provider sizes and Dropbox content hashes. |
-| NEMAR | [nm000279 v1.0.0 manifest](https://data.nemar.org/nm000279/v1.0.0/manifest.json) | 18 Y participants, 19,698,373,353 bytes. nemar_manifest.json is the published manifest, including the SHA-256 or Git blob checksum for each file. |
+- The MATLAB training files contain word and sentence data for 16 readers. The `Features` folders hold one file per reader for [normal reading](https://osf.io/2abup/) and one for [task-specific reading](https://osf.io/6etg8/). We use normal reading for the models.
+- [NEMAR nm000279](https://data.nemar.org/nm000279/v1.0.0/manifest.json) provides continuous EEG and eye movement events for 18 readers, including all 16 in the MATLAB training set. We use release v1.0.0.
 
-Run from the repository root with Python 3.11 or later, curl and a POSIX shell. The audit dependency versions in requirements.txt are those used for the release check with Python 3.14. osfclient supplies the osf executable used for train.
+[OSF d7frw](https://osf.io/d7frw/) holds the separate benchmark test set on Dropbox. Its ten readers have IDs starting with X. They have no recordings in this NEMAR release. You only need these files to repeat the original 42-file MATLAB inventory.
+
+## Download
+
+[Set up the environment](../README.md#set-up) first. Run both commands from the repository root.
 
 ```sh
-python -m pip install -r requirements.txt
 python data/download_train.py
 python data/download_nemar_missing.py
-# Optional for the historical train + test MATLAB inventory
-python data/download_zuco.py
 ```
 
-By default, files go under `data/local/`, with subpaths `data/train/`, `data/test/` and `data.nemar.org/nm000279/v1.0.0/`. For an existing collection, set `ZUCO2_INPUT_ROOT` to the directory containing those subpaths before running the audits. To change a downloader destination, pass `--destination` explicitly.
+The training files take 37781055178 bytes and NEMAR takes 19698373353 bytes. For the optional test set, run `python data/download_zuco.py` and allow another 37.32 GB. The [GPT-2 download](../README.md#get-the-inputs) is separate.
 
-The Dropbox and NEMAR downloaders are copies of the tools used during acquisition, with local paths adapted. Both use resumable transfers and verify a file before installing it. The NEMAR downloader preserves any replaced file and requires a fresh `--out` directory after a completed run. The small train wrapper follows the authors’ OSF layout and fetches individual files. It verifies existing files and downloads missing ones to temporary files. An interrupted train file restarts from the beginning.
+The training script uses `osfclient` and checks each file against [train_files.json](train_files.json). It skips verified files and restarts interrupted files from the beginning. The Dropbox and NEMAR scripts use `curl` and can resume partial downloads. They verify files before moving them into place. The NEMAR script keeps a copy of any file it replaces. Give it a new `--out` directory after a completed run.
 
-For this release the train wrapper rehashed all 32 local files and the NEMAR downloader verified all 2,411 local entries with zero transfers. The archived test verification matches the ten provider hashes. The X files were unavailable for a fresh read. Network transfers from an empty directory were outside this reproduction.
+## Existing files
+
+By default the scripts expect this layout under `data/local/`.
+
+```text
+data/train/resultsYAC_NR.mat
+data/train/resultsYAC_TSR.mat
+...
+data.nemar.org/nm000279/v1.0.0/dataset_description.json
+data.nemar.org/nm000279/v1.0.0/sub-YAC/eeg/
+...
+```
+
+If your files are elsewhere, point `ZUCO2_INPUT_ROOT` to the directory containing both `data/` and `data.nemar.org/`. The audits and EEG code read this variable. The download scripts take a separate destination.
+
+```sh
+export ZUCO2_INPUT_ROOT="/path/to/exports"
+python data/download_train.py --verify-only --destination "$ZUCO2_INPUT_ROOT/data/train"
+```
+
+For a read-only inventory, run `python audit/nemar/audit_nemar_nm000279.py`. It checks metadata and selected hashes. To verify every checksum and replace missing or damaged NEMAR files, use a writable copy.
+
+```sh
+python data/download_nemar_missing.py \
+  --destination "$ZUCO2_INPUT_ROOT/data.nemar.org/nm000279/v1.0.0" \
+  --out data/download_state_recheck
+```
+
+We verified all 32 training files and all 2411 entries in [the NEMAR manifest](nemar_manifest.json) locally. The NEMAR log in `completion.json` showed zero transfers. For the ten test files we could only compare the earlier verification records with [the Dropbox hashes](zuco_test_manifest.json).

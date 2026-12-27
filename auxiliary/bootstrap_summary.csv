@@ -1,0 +1,4 @@
+model,planned,recorded,successful,failed,exact_zero_any_variance,near_boundary_any_ratio,with_warning,unique_original_participants_min,unique_original_participants_median,failure_reasons,participant_variance_min,participant_variance_max,sentence_variance_min,sentence_variance_max,residual_variance_min,residual_variance_max
+duration_interaction,2000,2000,2000,0,0,0,0,6,10.0,{},0.0262627077524841,0.9878698399330448,0.3000922355972877,4.923516373667609,9.200474476562546,28.571399183806125
+previous_word_BASE,2000,2000,2000,0,0,0,0,6,10.0,{},0.0299875275533697,0.9456129546321612,0.313503494948967,4.76908272659879,9.20298497405848,28.170873864246055
+previous_word_EXTENDED,2000,2000,2000,0,0,0,0,6,10.0,{},0.0300621292892174,0.9459342678703172,0.3153154981238857,4.7750647942917706,9.20112025114336,28.157865428419605

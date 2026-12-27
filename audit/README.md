@@ -1,29 +1,27 @@
-# Audit sequence and reproduction
+# Checking the recordings
 
-Start with the [data layout](../data/README.md). The [MATLAB](matlab/README.md) and [NEMAR](nemar/README.md) inventories can run independently. The [bounded alignment](alignment/README.md) reads both exports. Its confirmed pairs and calibrated clocks are inputs to the full NR alignment. The last check follows the saved physical event rows back into the original TSV files.
+The MATLAB files tell us which word a reader looked at. The NEMAR files tell us when the eyes moved and where to find that moment in the EEG. We checked each [export](../data/README.md) separately before linking them.
 
-The scripts read records from the local input root. They write full evidence into new, ignored directories beside each audit. The release contains smaller extracts with the original identifiers, counts and units. Recreating the large tables is optional for reading the results.
+1. [MATLAB](matlab/README.md) checks which sentences have EEG samples and how the export stores fixations on words.
+2. [NEMAR](nemar/README.md) checks the continuous recordings, markers and eye movement events across 252 runs.
+3. [Alignment](alignment/README.md) pairs each saved word fixation with a physical event where the timing and gaze data support a unique match.
 
-## Source of the code and tables
+## Run the inventories
 
-| Public component | Origin and adaptation |
-| --- | --- |
-| MATLAB inventory | audit_zuco2_n400.py and its saved evidence.json. The reader and probe are retained. An explicit train-only option allows replay without X files. |
-| NEMAR inventory | audit_nemar_nm000279.py and its saved source manifest, plus the later download-completion inventory. The manifest is bundled as acquisition metadata. Output paths are separate from inputs. |
-| Event-interval figure | Event reader, presentation rule and histogram from audit_nemar_n400_feasibility.py. The original figure and its three event summaries were reproduced without loading EEG. |
-| Bounded alignment | audit_zuco2_alignment.py. The old report renderer and its references to two earlier narrative reports were removed. The candidate, calibration, validation, ambiguity and EEG pointer functions were copied unchanged. |
-| Full NR alignment | integration.py from the later main pipeline, its matching settings and the small I/O helpers from common.py. The physical-event check is the event-only section of diagnostics.py. Stage logs, redundant checkpoints and unrelated configuration were omitted. The field names in the generated tables retain the original conventions. |
+These checks are optional if you only want to build the analysis table. Run them from the repository root. They write detailed results to new local directories. The small tables here summarise the original checks.
 
-## Equivalence check, 18 November 2026
+```sh
+python audit/matlab/audit_zuco2_n400.py --train-only
+python audit/nemar/audit_nemar_nm000279.py
+python audit/nemar/plot_intervals.py
+```
 
-| Check on the available data | Comparison |
-| --- | --- |
-| MATLAB train | All 32 filenames and file records, every field of the YAG schema and sample, and the canonical text counts agreed with the archived evidence. For the 16 NR input files, the new SHA-256 values also agreed with the archived full-alignment inputs. |
-| MATLAB test | The ten inventory rows, byte counts and recorded provider hashes were cross-checked between the historical audit, acquisition manifest and verification record. No X files were available for a new array-level comparison. |
-| NEMAR early snapshot | The original file list and the two preserved truncated binaries reproduced the early inventory. All 2,096 dataset paths, sizes and mtimes agreed. Header, marker, event, word, coordinate, sample and integrity results matched exactly. A Finder file, absolute local root and run time were left out of the comparison. |
-| NEMAR completed release | All 2,411 files agreed with the published checksums and the earlier completion record. All 252 run identities, binary targets, sizes, frame counts, durations, channel counts, rates and file-presence checks agreed with the completion inventory. New event totals refer to the completed release. |
-| Bounded alignment | All scientific evidence sections agreed, including every per-fixation decision, validation row, clock and negative control. All four output CSVs were byte-identical. |
-| Full NR alignment | Both event IDs, all word links, candidate decisions and reasons, errors, physical neighbours, hashes, EEG sample pointers and flags matched across every output row. The full match and decision tables, two catalogues, block diagnostics, negative controls and physical checks were byte-identical. The summary agreed after excluding elapsed time. |
-| Figures | The three-run interval statistics and PNG matched the historical outputs exactly. The NR coverage plot is a new rendering of the checked block counts. |
+To build the table, run [both alignment steps](alignment/README.md#reproduction). The first checks a small set of runs. The second uses those results to cover normal reading for all 16 readers.
 
-The audits and comparisons are deterministic. The reference checksums are taken from the original full tables. They allow a new checkout to check its output without access to the research workspace. [Reference checksums](alignment/reference_tables.sha256)
+## What we checked again
+
+On 18 November 2026 we compared the outputs with the original audit records.
+
+- All 32 MATLAB training records matched, including the detailed checks for YAG. The hashes of the 16 normal reading files matched those used for alignment. For the ten test files we had only the earlier records of file sizes and hashes.
+- We reconstructed the incomplete NEMAR download from its 2096 paths, including two truncated recordings. The inventory and the fixation interval summaries for three runs matched the earlier checks. For the completed download we verified all 2411 files and compared run IDs, sizes, sample counts, durations, rates and channels for all 252 runs.
+- We compared every alignment decision, both event IDs, word assignments, time differences, neighbouring events, EEG sample indices and flags. The four pilot tables and eight files from the full audit matched [the original checksums](alignment/reference_tables.sha256). We excluded elapsed time when comparing summaries.

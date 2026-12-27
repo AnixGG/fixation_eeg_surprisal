@@ -1,0 +1,4 @@
+model,draw,n,unique_original_participants,new_cluster_IDs,fixed_beta_max_error,ML_loglik_abs_error,pass
+duration_interaction,0,25058,10,16,1.9290125052862095e-15,2.9103830456733704e-11,True
+previous_word_BASE,0,24501,10,16,3.0753177782116836e-14,0.0,True
+previous_word_EXTENDED,0,24501,10,16,1.9761969838327786e-14,1.4551915228366852e-11,True

@@ -1,20 +1,27 @@
-# Word predictors
+# Estimating how surprising each word is
 
-This stage assigns GPT-2 surprisal, English word frequency, word length and sentence position to the normal-reading word catalogue. It scores each distinct sentence and word segmentation once, including words without a retained EEG observation.
+We use GPT-2 to estimate the probability of a word given the words that precede it in the sentence. Surprisal is the negative base-2 logarithm of that probability. A word with half the probability has one extra bit of surprisal.
 
-GPT-2 starts each sentence with token 50256. The first token is predicted from that boundary alone. Later tokens use the preceding tokens in the same sentence. Case, punctuation and whitespace are preserved after NFC normalization. Leading whitespace belongs to the following word. Every token must fit inside exactly one word span. Word surprisal is the sum of its token surprisals in bits.
+We scored each distinct sentence and word segmentation once. This includes words with no usable EEG window, because they still form part of the context for later words. The [first sentence for YAC](example_words.csv) shows the values assigned to each word.
 
-Position starts at 1. Length includes attached punctuation. Frequency lookup uses the English large wordfreq dictionary after NFKC normalization, case folding and removal of punctuation at the edges. The log_frequency column uses the Zipf scale.
+## From tokens to words
 
-## Reproduce
+Each sentence starts with token 50256. The model predicts the first token from that boundary alone. Later tokens use only the preceding context in the sentence. We repeated [six predictions on shorter prefixes](prefix_checks.json) to check this.
 
-Install the root requirements and the packages in language/requirements.txt. Run the full NR alignment first. Supply a local openai-community/gpt2 snapshot at revision 607a30d783dfa663caf39e06633721c8d4cfcd7e. The seven required files and their SHA256 values are listed in [model.json](model.json).
+We normalised text to NFC and kept case, punctuation and spacing. Leading spaces belong to the following word. Each GPT-2 token must fit within one word span. We add the token surprisals to get the word score.
+
+Word positions start at 1. Length includes attached punctuation. For frequency lookup we applied NFKC, folded case and removed punctuation from the ends. We used the large English dictionary in `wordfreq` and stored the Zipf score in `log_frequency`.
+
+## Reproduce the scores
+
+Install [both requirements files](../README.md#set-up), complete [alignment](../audit/alignment/README.md) and [download GPT-2](../README.md#get-the-inputs). We used `openai-community/gpt2` at revision `607a30d783dfa663caf39e06633721c8d4cfcd7e`. The script verifies the seven files against [model.json](model.json) and runs offline.
 
 ```sh
-python language/predictors.py --model /path/to/gpt2-snapshot
+MODEL="$PWD/data/local/gpt2"
+python language/predictors.py --model "$MODEL"
 (cd language/generated && shasum -a 256 -c ../tables.sha256)
 ```
 
-The program reads words_catalog.csv from the full alignment. Use --catalog to supply another location and --out to choose a new output directory. Inference uses CPU, float32, eager attention, four threads and batches of 12. The saved tables contain participant-specific predictors, token offsets and sentence keys. Six prefix checks repeat inference on shorter contexts.
+If your snapshot is elsewhere, change `MODEL` to the directory containing `model.safetensors` and its six accompanying files. The script reads `words_catalog.csv` from alignment. Use `--catalog` and `--out` to change paths. We ran on the CPU with float32, eager attention, four threads and batches of 12.
 
-The full replay reproduced 105341 participant-specific word rows, 344 distinct sentence representations and 8727 token records. All three CSV files matched the archived tables byte for byte. All 27239 retained EEG observations joined to a unique word row by participant, sentence and word position. [Example from the first YAC sentence](example_words.csv) · [Prefix checks](prefix_checks.json)
+The three CSVs matched the original files byte for byte. They contain 105341 word rows across readers, 344 distinct sentence representations and 8727 token records. Each of the 27239 EEG observations matched one word by reader, sentence and position.

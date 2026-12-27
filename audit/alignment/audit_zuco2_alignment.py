@@ -1,4 +1,4 @@
-"""Read-only, bounded ZuCo2 MATLAB–NEMAR event alignment audit.
+"""Read-only, bounded ZuCo2 MATLAB-NEMAR event alignment audit.
 
 Run: python3 audit/alignment/audit_zuco2_alignment.py
 No EEG signal values are accessed. Scope and units are recorded in the generated evidence.
@@ -1500,7 +1500,7 @@ def main():
             "fixation_onset": "NEMAR seconds from run EEG start",
             "fixation_duration": "NEMAR seconds, end minus start",
             "previous_fixation_duration": "NEMAR seconds; previous in full fixation stream, including short events",
-            "incoming_saccade_amplitude": "NEMAR degrees; immediate preceding saccade ending 0–4 ms before fixation",
+            "incoming_saccade_amplitude": "NEMAR degrees; immediate preceding saccade ending 0-4 ms before fixation",
             "next_fixation_onset": "NEMAR seconds, next in full run fixation stream",
             "matching_error": "MATLAB_ms minus clock offset minus NEMAR_ms",
             "matlab_span_ms": "last time minus first time in rawET, milliseconds",

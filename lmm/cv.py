@@ -1,4 +1,4 @@
-"""Fit the five v2.1 models with one reader held out at a time."""
+"""Fit the five models with one reader held out at a time."""
 
 import argparse
 import hashlib

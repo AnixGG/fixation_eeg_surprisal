@@ -72,11 +72,12 @@ def copy_readers(data, matrix, readers, draw, iteration):
     return sample, matrix[indices]
 
 
-def check_refit(name, design, cache, draw, iteration, models):
+def check_refit(name, design, cache, draw, iteration, models, terms=None):
     data, matrix = copy_readers(*design, cache.participants, draw, iteration)
     response = data[models["public_response"]].to_numpy(dtype=float)
     formula = models["formulas"][name]
-    terms = [f"{term}_z" for term in models["specifications"][name]]
+    if terms is None:
+        terms = [f"{term}_z" for term in models["specifications"][name]]
     settings = models["fit"]
     fit, _, _ = checked_fit(data, matrix, response, formula, terms, settings, [], [])
     cached = cache.fit(draw=draw, start=fit.vcomp / fit.scale)

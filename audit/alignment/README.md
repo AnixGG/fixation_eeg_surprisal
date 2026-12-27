@@ -1,29 +1,50 @@
-# Matching MATLAB word fixations to NEMAR event rows
+# Matching words to EEG events
 
-MATLAB assigns saved fixation segments to words. NEMAR provides the run clock and the full sequence of physical events. Matching establishes a pair of identifiers, for example `YAC/NR/s1/w1/f1` and `YAC/NR/run1/events_row17`. The latter counts the TSV header as row 1. EEG sample indices and binary byte offsets start at zero. [Example pairs](example_pairs.csv)
+A MATLAB fixation ID such as `YAC/NR/s1/w1/f1` tells us which word the reader looked at. A NEMAR ID such as `YAC/NR/run1/events_row17` tells us when the fixation began. The [example pairs](example_pairs.csv) show both IDs and the corresponding EEG sample. The TSV header counts as row 1. EEG samples and byte offsets start at zero.
+
+## How many fixations matched?
 
 | Scope | Bounded pilot | Extended NR audit |
 | --- | ---: | ---: |
 | Participants | 3 | 16 |
 | Participant × task × run blocks | 7 | 112 |
-| Participant × sentence slots examined | 92 | 5,584 |
-| Saved MATLAB fixation slots | 2,829 | 106,673 |
-| Matched | 2,753 | 95,393 |
-| Ambiguous / unmatched / invalid | 0 / 0 / 76 | 728 / 395 / 10,157 |
+| Participant × sentence slots examined | 92 | 5584 |
+| Saved MATLAB fixation slots | 2829 | 106673 |
+| Matched | 2753 | 95393 |
+| Ambiguous / unmatched / invalid | 0 / 0 / 76 | 728 / 395 / 10157 |
 
-The pilot uses NR runs 1 and 4 in YAG, YDG and YIS, plus YAG TSR run 1. It includes calibration and held-out sentences. The extended audit examines all 349 NR sentence slots per training participant and 105,341 participant-specific word positions. It reuses 2,166 previously confirmed NR pairs after checking the MATLAB segment hash, fixation identity and onset against the NEMAR row. Those pairs are already included in the extended total. [Pilot block counts](pilot_blocks.csv) · [Full summary](full_summary.json) · [Decisions and reasons](decision_reasons.csv)
+The [pilot](pilot_blocks.csv) covered normal reading (NR) runs 1 and 4 for YAG, YDG and YIS, plus task-specific reading run 1 for YAG. We used separate sentences to set and check the clock offsets.
 
-## Matching rule
+The [full audit](full_summary.json) covered all 349 normal reading slots for each of the 16 readers and 105341 word positions. Its 95393 matches already include 2166 pairs from the pilot. We checked each of those pairs again against the MATLAB segment hash, fixation ID and NEMAR onset.
 
-For each run, ordered multi-word sequences establish a constant offset between the MATLAB eye-tracker clock and the NEMAR event clock. A qualifying calibration sentence needs at least six anchors over three words and one second, and the strongest competing group must have less than half as many anchors. Three qualifying sentences must span at least 60 seconds with anchor residuals within 4 ms. The extension searches predefined beginning, middle and end neighbourhoods within the seven NR ranges. [Settings](matching.json)
+![Share of saved fixations matched in each normal reading run](full_coverage.png)
 
-The onset tolerance is 4 ms after clock conversion. The duration tolerance is 4 ms after comparing the MATLAB segment span with the NEMAR duration plus 2 ms. The gaze tolerance is a Euclidean distance of 2 pixels from the mean MATLAB gaze excluding the last endpoint. A new pair also needs the expected word text and presentation interval, one-to-one temporal order, and support from at least four matches across three words and one second. Multiple candidates, collisions, inconsistent metadata and insufficient sequence support remain visible in the decision table. A slot with unusable rawET is invalid.
+## How we matched the clocks
 
-Run clocks passed in 99 of 112 blocks. The largest absolute onset error among confirmed NR pairs was 2 ms. All 198 wrong-run or wrong-participant control sequences failed to meet the acceptance criteria. The separate physical-event check revisited the current fixation duration, previous and next fixation, and available incoming saccade in the event stream for all 95,393 matches, with zero recorded errors. The incoming saccade must end within 4 ms before fixation onset. [Block results](full_blocks.csv) · [Physical-event checks by run](physical_event_checks.csv)
+We looked for the same sequence of fixations across several words in both exports. Within a run, the two clocks had to agree after adding a single offset. We searched near the start, middle and end of each of the seven normal reading ranges.
 
-## Locating the EEG sample
+A calibration sentence needed at least six matching points across three words and at least one second. The next best offset group had to have fewer than half as many points. We required three qualifying sentences spanning at least 60 seconds. Each timing error had to be within 4 ms.
 
-The stored pointer uses `floor(onset_s × Hz + 0.5)`. The sample index multiplied by the frame size gives the byte offset. All 95,393 nearest-sample indices lie inside their run binaries. Of these pairs, 91,010 also passed the separate EEG-chain check. In four YTL runs (3–6), marker times agreed but the marker-to-trigger codes lacked a one-to-one correspondence. Their 4,383 pairs retain the word and physical fixation link, with `EEG_chain_eligible=False`. This flag describes headers, marker clocks and file bounds. It does not assess signal quality. [Example pointers and eligibility](example_pairs.csv)
+## How we accepted a match
+
+The [matching rules](matching.json) require the expected word and presentation, a unique pairing and the correct time order. For each new pair we checked four things.
+
+- Onset times differed by at most 4 ms after clock conversion.
+- The MATLAB segment span was within 4 ms of the NEMAR duration plus 2 ms.
+- The gaze positions were within 2 pixels by Euclidean distance. We excluded the final sample when averaging MATLAB gaze.
+- The surrounding sequence supported at least four matches across three words and at least one second.
+
+We kept [the reason for each decision](decision_reasons.csv), including competing matches, inconsistent metadata and weak sequence support. A slot with unusable `rawET` was invalid.
+
+The clocks agreed in [99 of 112 runs](full_blocks.csv). Among accepted matches, the largest absolute onset difference was 2 ms. All 198 control sequences from the wrong reader or run failed the matching rules.
+
+We [checked the event sequence](physical_event_checks.csv) for every match, including fixation duration, the preceding and following fixations and the incoming saccade where available. The saccade had to end 0 to 4 ms before onset. We found no discrepancies in these checks.
+
+## Finding the EEG sample
+
+We rounded to the nearest sample with `floor(onset_s × Hz + 0.5)` and multiplied the index by the frame size for the byte offset. All 95393 indices fell inside the EEG files.
+
+Only 91010 pairs also passed the marker checks. In runs 3 to 6 for YTL, the times agreed but the marker codes did not map uniquely to the triggers. The 4383 affected pairs keep their word assignments and carry `EEG_chain_eligible=False`. [EEG quality checks](../../eeg/README.md) come later.
 
 ## Reproduction
 
@@ -33,8 +54,6 @@ python audit/alignment/integration.py
 (cd audit/alignment && shasum -a 256 -c reference_tables.sha256)
 ```
 
-The second command reads matches.csv and evidence.json produced by the first. Both commands require the MATLAB train and NEMAR files. The pilot and extension write separate output directories. Supply `--out` to change either destination and `--pilot` to point the extension to a different pilot directory. The checksum list covers the four pilot CSVs and eight full-stage tables/JSON files with the tested dependency versions. All compared files matched byte for byte.
+The second command reads `matches.csv` and `evidence.json` from the pilot. Each step writes to its own directory. For other locations, set `--out` on each command and pass the pilot directory to the second with `--pilot`.
 
-The figure shows the fraction of saved fixation slots matched per participant and run. It was drawn for this release from full_blocks.csv. Run `python audit/alignment/plot_coverage.py` to redraw it.
-
-![NR matching coverage by participant and block](full_coverage.png)
+All four pilot CSVs and eight files from the full audit matched their checksums. To redraw the figure from `full_blocks.csv`, run `python audit/alignment/plot_coverage.py`.

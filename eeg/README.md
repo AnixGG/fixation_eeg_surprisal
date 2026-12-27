@@ -1,55 +1,70 @@
-# Fixation-related EEG and quality control
+# Measuring EEG after a fixation
 
-A word-level MATLAB fixation segment can end before the EEG window of interest. The [alignment audit](../audit/alignment/README.md) places its onset on a continuous NEMAR run. This stage takes the first saved fixation of each word during normal reading and measures mean EEG amplitude 250–450 ms after onset. The resulting cohort has **27,239 observations from 16 participants and 322 sentence IDs**.
+We measured mean EEG amplitude from 250 ms up to, but excluding, 450 ms after the first fixation saved for each word. After quality checks, 27239 fixations remained from 16 readers and 322 sentence IDs.
 
-## Signal and time window
+A word segment in MATLAB can end before 450 ms. We therefore used the [matched onset](../audit/alignment/README.md) to read the full window from the continuous NEMAR recording.
 
-The EEG protocol was frozen on 20 October 2026 and carried into the 2 November analysis. Development-set signal diagnostics informed the choice before any regression of EEG on surprisal. The upper-scalp reference defines a reproducible spatial contrast despite uncertainty about the reference of the stored voltages. The 0.1 Hz high-pass setting retained the historical primary filter. Slow levels remained sensitive to high-pass filtering. [Frozen EEG settings](processing.json)
+## Signal and reference
 
-Each 500 Hz BrainVision binary is read as multiplexed little-endian float32. The header calibration is 0.1 µV per stored unit. The code forms the continuous mean of the 90 template electrodes with z ≥ 20 mm, then removes the run median from each signal, including that reference trace. A 50 Hz notch (Q = 30), second-order Butterworth high-pass (0.1 Hz) and fourth-order Butterworth low-pass (30 Hz) form one stack of second-order sections. SciPy applies that stack forward and backward over the whole run using its default edge padding. The original time axis is preserved.
+We chose the [EEG settings](processing.json) on 20 October 2026 after inspecting the development recordings and before fitting models with surprisal. We kept these settings throughout the main analysis. The original reference remains uncertain, so we measured a difference between two groups of electrodes.
 
-The ROI contains E31, E54, E55, E61, E62, E78, E79 and E80 with equal weights. The primary signal is the mean of these eight filtered channels minus the filtered upper-scalp mean. For each fixation, the code takes the half-open interval [250, 450) ms using the actual sample times. Both boundaries use the original rule `ceil((onset_s + offset_s) × 500 − 1e−7)`. This gives 100 samples even when onset falls between EEG samples. The window has to fit inside the recording and the same presentation. No epoch baseline is subtracted. [Channel membership](channel_membership.csv)
+We averaged E31, E54, E55, E61, E62, E78, E79 and E80 with equal weights. From this we subtracted the mean of [90 upper scalp electrodes](channel_membership.csv) with template height z ≥ 20 mm. All these channels were available in every run. The coordinates matched across readers. We could not verify individual head measurements.
 
-![Upper-scalp reference and eight ROI electrodes on the template montage](montage_reference.png)
+![Eight electrodes of interest and the upper scalp reference](montage_reference.png)
 
-## Quality checks and selection
+## Processing each run
 
-Channel checks inspect nonfinite samples, exact plateaus of at least 5 s, and non-overlapping 5 s chunks with peak-to-peak range below 0.5 µV. Technical flags affected E120 in seven runs and E126 in five. All eight ROI channels and all 90 reference positions were available throughout. The template coordinates agree across participants. Individual head digitisation could not be established.
+1. Read the interleaved little-endian float32 samples at 500 Hz. The header gives 0.1 µV per stored unit.
+2. Form the continuous reference trace. Subtract the run median from each signal, including that trace.
+3. Apply a 50 Hz notch (Q = 30), a second-order Butterworth high-pass filter at 0.1 Hz and a fourth-order Butterworth low-pass filter at 30 Hz. SciPy applies the combined second-order sections forward and backward over the full run with default edge padding.
+4. Subtract the filtered reference from the mean of the eight filtered channels. Average the 100 samples in the window. We did not subtract an epoch baseline.
 
-QC first uses the stored reference. In each 1 s bin a nonfinite ROI value, a channel range above 200 µV or a successive-sample change above 50 µV masks the bin and 20 s on either side. The first and last 20 s of each run are also masked. The entire [−100, 500) ms QC epoch must survive, with a maximum within-channel range of 150 µV. A blink intersecting [−300, 700) ms around onset excludes the event. For the surviving cohort, the interval mask and epoch range are calculated again using the eight rereferenced ROI channels. No minimum fixation duration or low-frequency diagnostic cutoff is added.
+Both sample boundaries use `ceil((onset_s + offset_s) × 500 - 1e-7)`. This keeps the original time axis even when a fixation starts between samples. The window must fit inside the recording and the same stimulus presentation.
+
+## Which fixations remained?
 
 | Selection step | Remaining | Removed here |
 | --- | ---: | ---: |
-| Saved MATLAB NR fixation slots | 106,673 | |
-| Confirmed MATLAB–NEMAR pairs | 95,393 | 11,280 |
-| First saved fixation of each word | 62,830 | 32,563 |
-| Verified EEG event chain | 59,898 | 2,932 |
-| Primary window within recording and presentation | 57,397 | 2,501 |
-| Complete physical and archived lexical covariates | 57,397 | 0 |
-| Native-reference interval, epoch-range and blink checks | 27,946 | 29,451 |
-| Additional upper-scalp90 QC | **27,239** | **707** |
+| Saved MATLAB NR fixation slots | 106673 | |
+| Confirmed MATLAB-NEMAR pairs | 95393 | 11280 |
+| First saved fixation of each word | 62830 | 32563 |
+| Verified EEG event chain | 59898 | 2932 |
+| Primary window within recording and presentation | 57397 | 2501 |
+| Complete physical and archived lexical covariates | 57397 | 0 |
+| Native-reference interval, epoch-range and blink checks | 27946 | 29451 |
+| Additional upper-scalp90 QC | 27239 | 707 |
 
-All 62,830 first-fixation windows fit inside their EEG binaries. The 2,501 window losses among chain-eligible events came from presentation boundaries. At the native QC step, 22,367 events touched a masked interval or run edge, 13,565 intersected a blink guard and 1,721 failed the epoch-range check. These reasons overlap. At the last step, 702 events failed the new mask and five more exceeded the epoch range. [Selection funnel](selection_funnel.csv) · [Exclusion reasons and denominators](exclusion_reasons.csv)
+All 62830 first fixation windows fit inside their recordings. We excluded 2501 windows because they crossed a presentation boundary. The [selection counts](selection_funnel.csv) follow the checks in order. A fixation can fail more than one [quality criterion](exclusion_reasons.csv).
 
-Participants contributed 196–4,164 retained observations each. Across observations, the mean amplitude was 0.496 µV, the sample SD was 4.302 µV and the median was 0.450 µV. Across the 112 runs, the archived native-reference spectral check gave a median reduction of 39.32 dB in 49–51 Hz power after the notch, measured before the low-pass. The plot retains the participant split used when the protocol was fixed. [Participant counts and amplitudes](participants.csv) · [Run-level QC and line power](run_qc.csv)
+We checked channels for nonfinite values, constant stretches of at least 5 seconds and non-overlapping 5 second segments with a range below 0.5 µV. We flagged E120 in seven runs and E126 in five.
 
-![Native and upper-scalp QC counts by participant in the original protocol groups](participant_selection.png)
+For the first pass we used the stored reference. We marked a one second interval if a channel of interest had a nonfinite value, a range above 200 µV or a change above 50 µV between samples. We excluded 20 seconds on either side and at both ends of each run.
 
-## Reproduction
+- The full interval from -100 to 500 ms had to avoid marked samples. This excluded 22367 events.
+- The range within each channel over that interval could be at most 150 µV. A total of 1721 events exceeded it.
+- A blink between -300 and 700 ms excluded the fixation. This affected 13565 events.
 
-Use the [data layout](../data/README.md), the pinned requirements and the completed NR alignment. From the repository root run
+These intervals exclude the right endpoint. We repeated the interval and range checks after rereferencing the eight channels. Another 702 fixations failed the interval check and five more failed the range check. We used no minimum fixation duration or extra cutoff for slow drift.
+
+## What the signal looks like
+
+[Individual readers](participants.csv) contributed between 196 and 4164 observations. The mean amplitude was 0.496 µV, the sample SD was 4.302 µV and the median was 0.450 µV. Across [112 runs](run_qc.csv), the median reduction in 49-51 Hz power after the notch was 39.32 dB, measured before low-pass filtering. The figure keeps the original development groups. The models use all 16 readers.
+
+![Fixations retained before and after the second quality check by reader](participant_selection.png)
+
+An earlier physical fixation can be missing from the saved word sequence. In 25677 of the 27239 retained observations (94.27%), the next physical fixation began before 450 ms. Nearby responses and eye movements may contribute to the signal. Blink exclusion cannot remove every ocular artifact, and slow voltages depend on the filter settings. We used neither ICA nor deconvolution.
+
+## Repeat the checks
+
+After [downloading the data](../data/README.md) and completing both alignment steps, run these commands from the repository root.
 
 ```sh
 python eeg/preprocess.py
 python eeg/verify_replay.py
 ```
 
-The first command reads the previous stage’s matched_fixations.csv and the NEMAR binaries. The input hash restricts replay to the exact alignment for which the archived lexical completeness check passed for all 62,830 candidates. The code reapplies physical covariate checks without computing word predictors. Use `--alignment` and `--nemar` for other input locations, and `--out` on both commands for a fresh output directory. The generated files include channel checks, per-sample masks, all first-fixation decisions and the retained EEG table keyed by observation_id.
+The first command reads `matched_fixations.csv` and the NEMAR binaries. The hash identifies the exact alignment for which we checked word predictors on all 62830 candidates. The program checks the eye movement fields again. It saves channel flags, sample masks, decisions and the retained rows keyed by `observation_id`.
 
-The release replay started from all 112 NR binaries and the archived output of the public alignment algorithm. Every channel flag, both continuous masks, bad-bin starts, window boundaries, observation ID and event QC decision agreed with the archived EEG stage. Both masks were compared at 17,849,795 sample times. The numeric comparison used an absolute tolerance of 10⁻⁷ µV and zero relative tolerance, following the original native-signal recalculation check. The maximum difference was **0 µV** for the primary amplitude across all 27,239 retained IDs. The ID digest also matched the 2 November preflight. The second command checks exact fingerprints for a repeat with the pinned environment. [Comparison record](reproduction.json)
+Use `--alignment` and `--nemar` for other input locations. Pass the same fresh `--out` directory to both commands for a repeat. The second command checks the output hashes.
 
-The public runner reuses the NEMAR header reader. Channel checks come from the original pilot code, native event selection from the main pipeline’s eeg.py and dataset.py, and the filtered reference, window extraction and second mask from the validation stage’s validate.py. The final intersection follows setup_stage.py. The two figures are copies of the earlier montage and participant-selection diagnostics. The spectral columns in run_qc.csv come from the archived signal diagnostics.
-
-## Interpretation
-
-The measure is fixation-related EEG in an N400-associated interval. The first fixation saved for a word can follow an earlier physical fixation. At the millisecond precision of the event stream, the next physical fixation began before 450 ms for 25,677 of the 27,239 retained observations (94.27%). Activity from neighbouring fixations and eye movements can contribute to the same window. The blink guard does not establish removal of residual ocular artifacts. The primary processing used neither ICA nor deconvolution. Source filter and reference history, sensitivity of slow voltages to filtering, and unequal retention across readers constrain physiological interpretation.
+We [compared the results](reproduction.json) with the original processing of all 112 runs. Every channel flag, interval boundary, window, observation ID and decision agreed. Both masks matched at 17849795 sample times. The absolute tolerance was 1e-7 µV with zero relative tolerance. The largest amplitude difference was 0 µV.

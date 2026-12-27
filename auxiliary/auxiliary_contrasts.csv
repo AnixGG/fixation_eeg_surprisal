@@ -1,0 +1,6 @@
+section,estimand,estimate,unit,n,confidence_level,method,CI95_low,CI95_high,successful,requested,status,SE,Wald95_low,Wald95_high,Wald_status
+aux_duration,short_slope,-0.02997207934261536,microvolt_per_fixed_surprisal_SD,27239.0,0.95,percentile_linear_quantile,-0.08370704717988493,0.05141230895672331,2000,2000,COMPLETED,0.035571020236584684,-0.09968999789966676,0.03974583921443605,COMPLETED
+aux_duration,long_minus_short,0.09182109438990932,microvolt_per_fixed_surprisal_SD,27239.0,0.95,percentile_linear_quantile,-0.05695401234834074,0.23399494051686887,2000,2000,COMPLETED,0.11151923153660809,-0.1267525830054259,0.31039477178524455,COMPLETED
+aux_duration,long_slope,0.06184901504729396,microvolt_per_fixed_surprisal_SD,27239.0,0.95,percentile_linear_quantile,-0.0996439453078751,0.23949439880557732,2000,2000,COMPLETED,0.11057869357555546,-0.1548812418182854,0.2785792719128733,COMPLETED
+aux_lag,selection_previous_word,-0.036193513965910806,microvolt_per_fixed_surprisal_SD,,0.95,percentile_linear_quantile,-0.06428698149707736,-0.015725020576618814,2000,2000,COMPLETED,,,,
+aux_lag,covariate_previous_word,0.00018779952531926963,microvolt_per_fixed_surprisal_SD,,0.95,percentile_linear_quantile,-0.003473897996851031,0.003930075779585844,2000,2000,COMPLETED,,,,

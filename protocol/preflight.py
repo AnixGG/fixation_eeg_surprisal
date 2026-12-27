@@ -96,7 +96,7 @@ def build_designs(data, plan, scales):
 def check_designs(designs):
     reference = read_json("design_preflight.json")
     if list(designs) != [item["model"] for item in reference]:
-        raise ValueError("Model list differs from v2.1")
+        raise ValueError("Model list differs from the analysis plan")
     for item in reference:
         model = item["model"]
         data, matrix = designs[model]
@@ -129,7 +129,7 @@ def load_for_analysis(path=DEFAULT_DATA):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Check v2.1 model inputs without fitting models.")
+    parser = argparse.ArgumentParser(description="Check model inputs without fitting models.")
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
     args = parser.parse_args()
     load_for_analysis(args.data)

@@ -52,7 +52,7 @@ def plot(table):
     fig.text(
         0.035,
         0.055,
-        "With minus without surprisal   ·   Pooled predictions   ·   16 readers   ·   Paired 95% intervals",
+        "Change after adding surprisal across 16 readers. Lines show paired 95% intervals.",
         color="#4c5968",
     )
     return fig
