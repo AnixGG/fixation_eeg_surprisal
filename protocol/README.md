@@ -1,6 +1,6 @@
 # Analysis plan
 
-We updated the plan on 2 November 2026 after reviewing preliminary results and before fitting the main models. We kept the EEG measure and decided to use all 16 readers together. The original development and holdout groups no longer serve as a separate test. This revision should not be read as a preregistration.
+The main analysis uses all 16 readers together, with no separate holdout test. We kept the original EEG measure. We revised the plan after reviewing preliminary results, so this document should not be read as a preregistration.
 
 The [plan](plan.json) lists the predictors, model settings and comparisons. The [results](../lmm/README.md) are separate so you can check the inputs before fitting anything.
 
@@ -28,7 +28,7 @@ The [additional checks](../auxiliary/README.md) split fixations at 450 ms and te
 
 Each of the [2000 draws](bootstrap_draw_plan.json) samples 16 readers with replacement. We use the same readers for both sides of each comparison. H1 and H2 refit the models. H3 resamples the predictions already made for held-out readers.
 
-We take the 2.5th and 97.5th percentiles for each interval. A comparison needs at least 1900 successful paired draws. The code checks the saved draws against their checksum and regenerates the sequence with PCG64 and seed 20261101.
+We take the 2.5th and 97.5th percentiles for each interval. A comparison needs at least 1900 successful paired draws. The code verifies the checksum and regenerates the draws with PCG64 using the seed stored in the draw plan.
 
 ## Check the inputs
 

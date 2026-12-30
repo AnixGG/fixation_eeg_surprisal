@@ -1,6 +1,6 @@
 # Does GPT-2 surprisal improve EEG prediction?
 
-All five models in [H3](../lmm/README.md) included surprisal. To see what it added, we removed just that predictor and fitted each model again. We set the [comparison plan](plan.json) on 21 December 2026 before fitting these reduced models.
+All five models in [H3](../lmm/README.md) included surprisal. To measure its contribution to prediction, we [chose two models](plan.json) and fitted each again with only surprisal removed.
 
 We focused on FULL, which keeps word frequency, length, position and all three eye movement measures. We also tested BASE, which keeps only frequency, length and position.
 

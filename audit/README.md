@@ -18,9 +18,7 @@ python audit/nemar/plot_intervals.py
 
 To build the table, run [both alignment steps](alignment/README.md#reproduction). The first checks a small set of runs. The second uses those results to cover normal reading for all 16 readers.
 
-## What we checked again
-
-On 18 November 2026 we compared the outputs with the original audit records.
+## Comparison with the original audit
 
 - All 32 MATLAB training records matched, including the detailed checks for YAG. The hashes of the 16 normal reading files matched those used for alignment. For the ten test files we had only the earlier records of file sizes and hashes.
 - We reconstructed the incomplete NEMAR download from its 2096 paths, including two truncated recordings. The inventory and the fixation interval summaries for three runs matched the earlier checks. For the completed download we verified all 2411 files and compared run IDs, sizes, sample counts, durations, rates and channels for all 252 runs.

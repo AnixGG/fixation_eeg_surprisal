@@ -6,7 +6,7 @@ A word segment in MATLAB can end before 450 ms. We therefore used the [matched o
 
 ## Signal and reference
 
-We chose the [EEG settings](processing.json) on 20 October 2026 after inspecting the development recordings and before fitting models with surprisal. We kept these settings throughout the main analysis. The original reference remains uncertain, so we measured a difference between two groups of electrodes.
+We used the development recordings to choose the [EEG settings](processing.json) before fitting any models with surprisal. We used the same settings for all 16 readers. The original reference remains uncertain, so we measured a difference between two groups of electrodes.
 
 We averaged E31, E54, E55, E61, E62, E78, E79 and E80 with equal weights. From this we subtracted the mean of [90 upper scalp electrodes](channel_membership.csv) with template height z ≥ 20 mm. All these channels were available in every run. The coordinates matched across readers. We could not verify individual head measurements.
 

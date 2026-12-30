@@ -96,7 +96,7 @@ For each [bootstrap draw](bootstrap.py), repeated copies of a reader have separa
 
 The [interval code](h1.py) takes the 2.5th and 97.5th percentiles with linear interpolation. We calculate each difference within a draw first. Fewer than 1900 successful draws for a coefficient or a pair give a `BLOCKED` result. The [bootstrap summary](bootstrap_summary.csv) lists warnings, failures and estimates on the boundary.
 
-We compared our results with the original calculations from 2 November 2026.
+## Comparison with the original results
 
 - H1 matched the observation order, [31 estimates](coefficients.csv), standard errors, covariance matrices, fitted values and residuals. All 10000 refits succeeded. Their estimates, diagnostics and flags agreed after excluding elapsed time.
 - H2 reproduced all 6000 paired differences exactly. Both result tables matched the original files byte for byte.
